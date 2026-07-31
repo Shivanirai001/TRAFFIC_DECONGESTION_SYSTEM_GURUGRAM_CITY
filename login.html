@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Login –  Traffic Decongestion System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #0a2246; --navy2: #0d2d5e; --blue: #1a4f96; --cyan: #13d6c3; --gold: #f5a623;
+    --gold-lt: #fef3c7; --panel: rgba(255,255,255,.06); --text: #eaf1fb; --muted: #9fb3cf;
+    --red: #ff6b6b; --radius: 16px;
+  }
+  html, body { height:100%; font-family:'Inter',system-ui,sans-serif; color:var(--text); }
+  body {
+    min-height:100vh; display:grid; grid-template-columns: 1.15fr 1fr; overflow:hidden;
+    background: #071a35;
+  }
+  @media (max-width: 880px) { body { grid-template-columns: 1fr; } .stage { display:none; } }
+
+  .stage {
+    position:relative; overflow:hidden;
+    background: linear-gradient(180deg, #071b3a 0%, #0d2d5e 55%, #14406e 100%);
+  }
+  .stage svg { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .stage .glow {
+    position:absolute; top:-120px; left:-80px; width:520px; height:520px; border-radius:50%;
+    background: radial-gradient(circle, rgba(19,214,195,.25), transparent 70%); filter: blur(10px);
+  }
+  .stage .glow2 {
+    position:absolute; bottom:-140px; right:-100px; width:460px; height:460px; border-radius:50%;
+    background: radial-gradient(circle, rgba(245,166,35,.18), transparent 70%); filter: blur(10px);
+  }
+  .stage-copy { position:absolute; left:56px; bottom:64px; right:56px; z-index:5; }
+  .stage-copy .tag {
+    display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:30px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16);
+    font-size:11.5px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--cyan);
+    margin-bottom:18px; backdrop-filter: blur(6px);
+  }
+  .stage-copy .tag .dot { width:7px; height:7px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); animation: pulse-dot 1.6s infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.35} }
+  .stage-copy h1 { font-family:'Poppins',sans-serif; font-size:34px; font-weight:800; line-height:1.25; margin-bottom:14px; text-shadow:0 4px 24px rgba(0,0,0,.35); }
+  .stage-copy h1 span { color:var(--gold); }
+  .stage-copy p { font-size:14px; color:var(--muted); max-width:460px; line-height:1.7; }
+  .stat-strip { display:flex; gap:28px; margin-top:26px; }
+  .stat-strip .st .n { font-family:'Poppins',sans-serif; font-size:22px; font-weight:800; color:#fff; }
+  .stat-strip .st .l { font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-top:2px; }
+
+  .brand-chip { position:absolute; top:40px; left:56px; z-index:5; display:flex; align-items:center; gap:12px; }
+  .brand-chip .badge {
+    width:46px; height:46px; border-radius:11px; background:#fff; border:2px solid var(--gold);
+    display:flex; align-items:center; justify-content:center; padding:5px; box-shadow:0 6px 20px rgba(0,0,0,.35);
+  }
+  .brand-chip .badge img { width:100%; height:100%; object-fit:contain; }
+  .brand-chip .btxt .l1 { font-family:'Poppins',sans-serif; font-weight:800; font-size:14.5px; color:#fff; }
+  .brand-chip .btxt .l2 { font-size:10px; color:var(--gold); letter-spacing:1.4px; text-transform:uppercase; font-weight:700; }
+
+  .right {
+    position:relative; display:flex; align-items:center; justify-content:center; padding:32px;
+    background:
+      radial-gradient(900px 500px at 100% 0%, rgba(19,214,195,.10) 0%, transparent 55%),
+      radial-gradient(700px 500px at 0% 100%, rgba(245,166,35,.08) 0%, transparent 55%),
+      #0b1f3f;
+  }
+  .card {
+    width:100%; max-width:400px; background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.12);
+    border-radius:22px; box-shadow:0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+    overflow:hidden; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  }
+  .card-top { padding:34px 32px 6px; text-align:center; }
+  .card-top .badge-m {
+    width:64px; height:64px; margin:0 auto 14px; border-radius:14px; background:#fff;
+    border:2px solid var(--gold); box-shadow:0 0 0 5px rgba(245,166,35,.14), 0 8px 24px rgba(0,0,0,.35);
+    display:flex; align-items:center; justify-content:center; padding:6px;
+  }
+  .card-top .badge-m img { width:100%; height:100%; object-fit:contain; }
+  .card-top .sys { font-family:'Poppins',sans-serif; font-size:15.5px; font-weight:800; color:#fff; }
+  .card-top .org { font-size:9.5px; font-weight:700; color:var(--gold); letter-spacing:1.6px; text-transform:uppercase; margin-top:5px; }
+  .card-body { padding:26px 32px 32px; }
+  .card-body h1 { font-family:'Poppins',sans-serif; font-size:19px; font-weight:700; color:#fff; margin-bottom:4px; text-align:center; }
+  .card-body .sub { font-size:12.5px; color:var(--muted); margin-bottom:26px; text-align:center; }
+
+  label { display:block; font-size:10.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.7px; margin-bottom:7px; }
+  .field { margin-bottom:17px; position:relative; }
+  .field .ic { position:absolute; left:14px; top:50%; transform:translateY(calc(-50% + 8px)); font-size:14px; opacity:.75; }
+  input[type=text], input[type=password] {
+    width:100%; padding:13px 14px 13px 38px; border:1.5px solid rgba(255,255,255,.14); border-radius:11px;
+    background:rgba(255,255,255,.05); color:#fff; font-size:14px; font-weight:500; outline:none;
+    transition:border-color .2s, box-shadow .2s, background .2s;
+  }
+  input::placeholder { color:rgba(255,255,255,.35); }
+  input:focus { border-color:var(--cyan); box-shadow:0 0 0 3px rgba(19,214,195,.15); background:rgba(255,255,255,.08); }
+  .btn-primary {
+    width:100%; padding:14px; border:none; border-radius:11px; margin-top:6px;
+    background:linear-gradient(100deg, var(--blue), var(--cyan)); color:#04121f; font-size:13.5px; font-weight:800;
+    letter-spacing:.3px; cursor:pointer; transition:transform .15s, box-shadow .15s; box-shadow:0 10px 24px rgba(19,214,195,.25);
+  }
+  .btn-primary:hover { transform:translateY(-1px); box-shadow:0 14px 30px rgba(19,214,195,.35); }
+  .btn-primary:active { transform:translateY(0); }
+  .btn-primary:disabled { opacity:.6; cursor:default; transform:none; }
+  .error-box {
+    display:none; margin-bottom:16px; padding:11px 13px; border-radius:10px;
+    background:rgba(255,107,107,.1); border:1px solid rgba(255,107,107,.35); color:#ffb3b3; font-size:12px; font-weight:600; line-height:1.5;
+  }
+  .back-link { display:block; text-align:center; margin-top:20px; font-size:12px; color:var(--muted); text-decoration:none; }
+  .back-link:hover { color:var(--cyan); }
+  .hint { margin-top:16px; font-size:11px; color:var(--muted); text-align:center; line-height:1.7; padding-top:14px; border-top:1px solid rgba(255,255,255,.08); }
+  .hint b { color:#fff; }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="glow"></div><div class="glow2"></div>
+
+  <div class="brand-chip">
+    <div class="badge"><img src="assets/gmda-logo.jpg" alt="GMDA Logo"></div>
+    <div class="btxt">
+      <div class="l1">Traffic Decongestion System</div>
+      <div class="l2">Gurugram Metropolitan Dev. Authority</div>
+    </div>
+  </div>
+
+  <svg viewBox="0 0 900 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0a2246"/>
+        <stop offset="100%" stop-color="#163a68"/>
+      </linearGradient>
+      <linearGradient id="bld1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1c3f70"/><stop offset="100%" stop-color="#12294d"/>
+      </linearGradient>
+      <linearGradient id="bld2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#204873"/><stop offset="100%" stop-color="#14304f"/>
+      </linearGradient>
+      <linearGradient id="roadGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0e2340"/><stop offset="100%" stop-color="#0a1a30"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="900" height="900" fill="url(#sky)"/>
+
+    <g fill="#ffffff" opacity=".55">
+      <circle cx="80" cy="60" r="1.4"/><circle cx="150" cy="120" r="1"/><circle cx="260" cy="50" r="1.2"/>
+      <circle cx="420" cy="90" r="1"/><circle cx="560" cy="40" r="1.4"/><circle cx="680" cy="110" r="1"/>
+      <circle cx="760" cy="60" r="1.3"/><circle cx="330" cy="150" r="1"/><circle cx="610" cy="150" r="1.1"/>
+    </g>
+
+    <g>
+      <rect x="30"  y="330" width="70" height="300" fill="url(#bld1)"/>
+      <rect x="120" y="260" width="60" height="370" fill="url(#bld2)"/>
+      <rect x="200" y="360" width="50" height="270" fill="url(#bld1)"/>
+      <rect x="270" y="220" width="80" height="410" fill="url(#bld2)"/>
+      <rect x="370" y="300" width="55" height="330" fill="url(#bld1)"/>
+      <rect x="440" y="180" width="70" height="450" fill="url(#bld2)"/>
+      <rect x="530" y="340" width="60" height="290" fill="url(#bld1)"/>
+      <rect x="610" y="250" width="50" height="380" fill="url(#bld2)"/>
+      <rect x="680" y="310" width="75" height="320" fill="url(#bld1)"/>
+      <rect x="775" y="230" width="60" height="400" fill="url(#bld2)"/>
+      <g fill="#f5a623" opacity=".55">
+        <rect x="42" y="350" width="8" height="10"/><rect x="58" y="350" width="8" height="10"/>
+        <rect x="42" y="380" width="8" height="10"/><rect x="58" y="410" width="8" height="10"/>
+        <rect x="134" y="290" width="8" height="10"/><rect x="152" y="320" width="8" height="10"/>
+        <rect x="134" y="350" width="8" height="10"/><rect x="152" y="380" width="8" height="10"/>
+        <rect x="288" y="250" width="9" height="11"/><rect x="310" y="280" width="9" height="11"/>
+        <rect x="288" y="320" width="9" height="11"/><rect x="330" y="350" width="9" height="11"/>
+        <rect x="460" y="210" width="9" height="11"/><rect x="480" y="250" width="9" height="11"/>
+        <rect x="460" y="300" width="9" height="11"/><rect x="480" y="350" width="9" height="11"/>
+        <rect x="628" y="280" width="8" height="10"/><rect x="645" y="320" width="8" height="10"/>
+        <rect x="698" y="340" width="8" height="10"/><rect x="716" y="380" width="8" height="10"/>
+        <rect x="792" y="260" width="8" height="10"/><rect x="810" y="300" width="8" height="10"/>
+      </g>
+    </g>
+
+    <rect x="0" y="630" width="900" height="270" fill="url(#roadGrad)"/>
+
+    <g>
+      <polygon points="0,900 900,900 620,630 280,630" fill="#0c2038"/>
+      <polygon points="440,630 460,630 470,900 430,900" fill="#132a4a"/>
+      <g fill="#ffd166" opacity=".85">
+        <rect x="330" y="650" width="4" height="18" transform="skewX(-2)"/>
+        <rect x="300" y="700" width="6" height="24"/>
+        <rect x="255" y="760" width="8" height="30"/>
+        <rect x="195" y="835" width="10" height="36"/>
+      </g>
+      <g fill="#ffd166" opacity=".85">
+        <rect x="566" y="650" width="4" height="18"/>
+        <rect x="594" y="700" width="6" height="24"/>
+        <rect x="637" y="760" width="8" height="30"/>
+        <rect x="695" y="835" width="10" height="36"/>
+      </g>
+    </g>
+
+    <g transform="translate(700,520)">
+      <rect x="-4" y="0" width="8" height="120" fill="#1a2636"/>
+      <rect x="-16" y="-70" width="32" height="76" rx="8" fill="#101a29" stroke="#30455f" stroke-width="2"/>
+      <circle cx="0" cy="-52" r="8" fill="#ff5b5b"><animate attributeName="opacity" values="1;.25;1" dur="3s" repeatCount="indefinite"/></circle>
+      <circle cx="0" cy="-32" r="8" fill="#f5a623" opacity=".25"/>
+      <circle cx="0" cy="-12" r="8" fill="#2ecc71" opacity=".25"/>
+    </g>
+
+    <g>
+      <g>
+        <rect x="-9" y="-5" width="18" height="10" rx="3" fill="#13d6c3"/>
+        <animateMotion dur="4.5s" repeatCount="indefinite" path="M 430 640 L 300 900"/>
+      </g>
+      <g>
+        <rect x="-8" y="-4" width="16" height="9" rx="3" fill="#f5a623"/>
+        <animateMotion dur="5.5s" repeatCount="indefinite" begin="1.2s" path="M 470 640 L 600 900"/>
+      </g>
+      <g>
+        <rect x="-7" y="-4" width="14" height="8" rx="2.5" fill="#ff6b6b"/>
+        <animateMotion dur="6.2s" repeatCount="indefinite" begin="2.4s" path="M 400 645 L 150 900"/>
+      </g>
+      <g>
+        <rect x="-8" y="-4" width="16" height="9" rx="3" fill="#8ecae6"/>
+        <animateMotion dur="5s" repeatCount="indefinite" begin="0.6s" path="M 500 645 L 720 900"/>
+      </g>
+    </g>
+
+    <g stroke-width="4" fill="none" opacity=".5">
+      <path d="M60,700 C 220,640 340,660 480,560" stroke="#13d6c3"/>
+      <path d="M780,760 C 640,700 560,690 470,590" stroke="#f5a623"/>
+    </g>
+  </svg>
+
+  <div class="stage-copy">
+    <div class="tag"><span class="dot"></span>Live congestion monitoring</div>
+    <h1>Manage Gurugram's <span>traffic pulse</span> in real time.</h1>
+    <p>Sign in to add and edit monitored routes, pin live congestion status, flag sudden traffic breakouts, and keep the public map accurate for every commuter in the city.</p>
+    <div class="stat-strip">
+      <div class="st"><div class="n">25+</div><div class="l">Major Routes</div></div>
+      <div class="st"><div class="n">27+</div><div class="l">Malls &amp; Hospitals</div></div>
+      <div class="st"><div class="n">24/7</div><div class="l">Live Updates</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="right">
+  <div class="card">
+    <div class="card-top">
+      <div class="badge-m"><img src="assets/gmda-logo.jpg" alt="GMDA Logo"></div>
+      <div class="sys">Traffic Decongestion System</div>
+      <div class="org">Gurugram Metropolitan Development Authority</div>
+    </div>
+
+    <div class="card-body">
+      <h1>Admin Login</h1>
+      <div class="sub">Sign in to manage routes and live congestion status.</div>
+
+      <div class="error-box" id="error-box"></div>
+
+      <form id="login-form">
+        <div class="field">
+          <label for="username">Username</label>
+          <span class="ic">&#128100;</span>
+          <input type="text" id="username" placeholder="admin" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <span class="ic">&#128274;</span>
+          <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn-primary" id="submit-btn">Sign In</button>
+      </form>
+
+      <a href="index.html" class="back-link">&larr; Back to live map</a>
+      <div class="hint">Default seed account: <b>admin</b> / <b>admin123</b> — change this after first login.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_BASE = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
+    ? 'http://localhost:4000/api'
+    : `${window.location.origin}/api`;
+
+  const form = document.getElementById('login-form');
+  const errorBox = document.getElementById('error-box');
+  const submitBtn = document.getElementById('submit-btn');
+
+  if (window.location.protocol === 'file:') {
+    errorBox.textContent = 'This page was opened directly from a file, not from a running server, so it can\'t reach the backend. Start the server (npm start) and open this page via its http(s) URL instead — e.g. http://localhost:4000/login.html.';
+    errorBox.style.display = 'block';
+  }
+
+  const existingToken = sessionStorage.getItem('gmda_admin_token');
+  if (existingToken) {
+    fetch(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${existingToken}` } })
+      .then(r => { if (r.ok) window.location.href = 'admin.html'; })
+      .catch(() => {});
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorBox.style.display = 'none';
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Signing in…';
+
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+
+    try {
+      let res;
+      try {
+        res = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+      } catch (networkErr) {
+        throw new Error(`Can't reach the backend at ${API_BASE}. Confirm the server is running/deployed and that this page and the API are on the same domain.`);
+      }
+
+      let data;
+      const raw = await res.text();
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        throw new Error(`Server responded with an unexpected format (HTTP ${res.status}). /api may not be routed correctly on this deployment.`);
+      }
+
+      if (!res.ok) throw new Error(data.error || `Login failed (HTTP ${res.status})`);
+
+      sessionStorage.setItem('gmda_admin_token', data.token);
+      sessionStorage.setItem('gmda_admin_user', JSON.stringify(data.user));
+      window.location.href = 'admin.html';
+    } catch (err) {
+      errorBox.textContent = err.message || 'Could not reach the server. Is the backend running?';
+      errorBox.style.display = 'block';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Sign In';
+    }
+  });
+</script>
+
+</body>
+</html>

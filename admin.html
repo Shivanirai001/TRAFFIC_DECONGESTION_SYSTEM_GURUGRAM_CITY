@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard – GMDA Traffic Decongestion System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #0d2d5e; --blue: #1a4f96; --cyan: #13d6c3; --gold: #f5a623;
+    --panel: #ffffff; --bg: #eef3fa; --border: #dde7f2; --text: #1a2636;
+    --muted: #607080; --green: #15803d; --red: #b91c1c; --orange: #c2410c;
+    --green-bg: #dcfce7; --orange-bg: #ffedd5; --red-bg: #fee2e2;
+    --purple: #7c3aed; --purple-bg: #ede9fe;
+    --radius: 14px; --shadow: 0 6px 24px rgba(13,45,94,.10);
+  }
+  html, body { font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  h1,h2,h3,.brand-font { font-family:'Poppins',sans-serif; }
+
+  header {
+    display:flex; align-items:center; gap:16px; padding:0 26px; height:78px;
+    background:linear-gradient(100deg, var(--navy) 0%, var(--blue) 55%, var(--cyan) 100%);
+    border-bottom:3px solid var(--gold); box-shadow:0 3px 18px rgba(20,79,116,.4);
+    position:sticky; top:0; z-index:50;
+  }
+  .badge {
+    width:52px; height:52px; padding:5px; border-radius:12px; background:#fff; border:2px solid var(--gold);
+    box-shadow:0 0 0 3px rgba(245,166,35,.2); flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .badge img { width:100%; height:100%; object-fit:contain; object-position:center; display:block; }
+  .htext { display:flex; flex-direction:column; gap:2px; }
+  .htext .sys { font-size:15.5px; font-weight:800; color:#fff; }
+  .htext .org { font-size:9.5px; font-weight:600; color:var(--gold); letter-spacing:1.4px; text-transform:uppercase; }
+  .spacer { flex:1; }
+  .who { font-size:12.5px; color:#fff; opacity:.9; margin-right:14px; }
+  .btn-logout, .btn-pw, .btn-add {
+    padding:9px 16px; border-radius:9px; border:1.5px solid rgba(255,255,255,.4);
+    background:rgba(255,255,255,.12); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;
+    transition:background .15s, transform .1s;
+  }
+  .btn-logout:hover, .btn-pw:hover { background:rgba(255,255,255,.22); }
+  .btn-pw { margin-right:10px; }
+  .btn-add { background:var(--gold); border-color:var(--gold); color:#20140a; }
+  .btn-add:hover { transform:translateY(-1px); box-shadow:0 6px 14px rgba(245,166,35,.4); }
+
+  .overlay {
+    display:none; position:fixed; inset:0; background:rgba(10,20,40,.55); z-index:1000;
+    align-items:center; justify-content:center; padding:20px; backdrop-filter: blur(2px);
+  }
+  .overlay.open { display:flex; }
+  .modal {
+    width:100%; max-width:440px; background:#fff; border-radius:16px; box-shadow:0 24px 70px rgba(0,0,0,.35);
+    max-height:92vh; display:flex; flex-direction:column;
+  }
+  .modal.wide { max-width:620px; }
+  .modal-head { padding:18px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+  .modal-head h2 { font-size:16px; font-weight:700; }
+  .modal-close { background:none; border:none; font-size:20px; color:var(--muted); cursor:pointer; line-height:1; }
+  .modal-body { padding:20px 24px; overflow-y:auto; }
+  .field { margin-bottom:14px; }
+  .field label { display:block; font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px; }
+  .field input, .field select {
+    width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:9px;
+    background:var(--bg); color:var(--text); font-size:13.5px; outline:none; font-family:inherit;
+  }
+  .field input:focus, .field select:focus { border-color:var(--blue); }
+  .field-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .field-hint { font-size:10.5px; color:var(--muted); margin-top:4px; }
+  .modal-foot { padding:16px 24px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:10px; }
+  .btn-primary {
+    padding:10px 18px; border:none; border-radius:9px; background:var(--blue); color:#fff;
+    font-size:13px; font-weight:700; cursor:pointer;
+  }
+  .btn-primary:hover { background:#1240a0; }
+  .btn-secondary {
+    padding:10px 18px; border:1.5px solid var(--border); border-radius:9px; background:#fff;
+    color:var(--muted); font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .btn-danger {
+    padding:10px 18px; border:none; border-radius:9px; background:var(--red); color:#fff;
+    font-size:13px; font-weight:700; cursor:pointer;
+  }
+  .btn-danger:hover { background:#8f1414; }
+  .modal-msg { display:none; margin-bottom:14px; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:600; }
+  .modal-msg.error { background:#fef2f2; border:1px solid #fecaca; color:var(--red); }
+  .modal-msg.success { background:var(--green-bg); border:1px solid #bbf7d0; color:var(--green); }
+
+  main { max-width:1240px; margin:30px auto; padding:0 20px 70px; }
+
+  .toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; flex-wrap:wrap; gap:10px; }
+  .toolbar h1 { font-size:21px; font-weight:800; color:var(--navy); }
+  .toolbar .sub { font-size:12.5px; color:var(--muted); margin-top:3px; }
+  .toolbar-actions { display:flex; align-items:center; gap:10px; }
+  .source-badge {
+    display:inline-flex; align-items:center; gap:6px; padding:7px 13px; border-radius:20px;
+    background:#fff; border:1px solid var(--border); font-size:11.5px; font-weight:700; box-shadow:var(--shadow);
+  }
+  .dot { width:7px; height:7px; border-radius:50%; display:inline-block; }
+
+  .stats-row { display:grid; grid-template-columns:repeat(6,1fr); gap:14px; margin-bottom:22px; }
+  @media (max-width: 1050px) { .stats-row { grid-template-columns:repeat(3,1fr); } }
+  @media (max-width: 620px)  { .stats-row { grid-template-columns:repeat(2,1fr); } }
+  .stat-card {
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:16px 16px; transition:transform .15s;
+  }
+  .stat-card:hover { transform:translateY(-2px); }
+  .stat-card .num { font-size:25px; font-weight:800; font-family:'Poppins',sans-serif; }
+  .stat-card .lbl { font-size:10.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-top:3px; }
+  .stat-card.congested .num { color:var(--red); }
+  .stat-card.moderate .num { color:var(--orange); }
+  .stat-card.clear .num { color:var(--green); }
+  .stat-card.malls .num { color:var(--purple); }
+  .stat-card.hospitals .num { color:#dc2626; }
+
+  .bar { display:flex; height:11px; border-radius:6px; overflow:hidden; margin-bottom:26px; background:#e2e8f0; box-shadow:inset 0 1px 3px rgba(0,0,0,.08); }
+
+  .section-title { font-size:13.5px; font-weight:800; color:var(--navy); text-transform:uppercase; letter-spacing:.6px; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+
+  .chart-card {
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:22px 24px; margin-bottom:26px;
+  }
+  .chart-card .chart-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+  .chart-card .chart-title { font-size:14px; font-weight:800; color:var(--text); }
+  .chart-card .chart-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; }
+  .legend .item { display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:var(--muted); }
+  .legend .sw { width:10px; height:10px; border-radius:3px; display:inline-block; }
+
+  .rush-grid { display:grid; grid-template-columns: 2fr 1fr; gap:20px; align-items:stretch; }
+  @media (max-width: 900px) { .rush-grid { grid-template-columns:1fr; } }
+  .rush-details { display:flex; flex-direction:column; gap:10px; }
+  .rush-chip {
+    display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:11px; background:var(--bg);
+    border:1px solid var(--border);
+  }
+  .rush-chip .ic { font-size:20px; width:32px; text-align:center; }
+  .rush-chip .lab { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .rush-chip .val { font-size:14px; font-weight:800; color:var(--text); margin-top:1px; }
+  .rush-chip.hot { background:var(--red-bg); border-color:#fecaca; }
+  .rush-chip.hot .val { color:var(--red); }
+  .rush-chip.cool { background:var(--green-bg); border-color:#bbf7d0; }
+  .rush-chip.cool .val { color:var(--green); }
+
+  .hist-row { display:flex; align-items:center; gap:10px; margin-bottom:9px; }
+  .hist-row:last-child { margin-bottom:0; }
+  .hist-label { width:210px; flex-shrink:0; font-size:11.5px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hist-track { flex:1; height:20px; background:#eef2f8; border-radius:5px; overflow:hidden; position:relative; }
+  .hist-bar { height:100%; border-radius:5px; transition:width .5s ease; display:flex; align-items:center; justify-content:flex-end; padding-right:8px; }
+  .hist-bar.clear { background:linear-gradient(90deg, #22c55e, #16a34a); }
+  .hist-bar.moderate { background:linear-gradient(90deg, #fb923c, #ea580c); }
+  .hist-bar.congested { background:linear-gradient(90deg, #f87171, #b91c1c); }
+  .hist-val { font-size:10.5px; font-weight:800; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.35); }
+  .hist-val.outside { color:var(--text); text-shadow:none; margin-left:6px; }
+
+  .routes-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
+  .route-card {
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:16px 18px; border-left:5px solid var(--border);
+    transition:transform .15s; display:flex; flex-direction:column; gap:10px;
+  }
+  .route-card:hover { transform:translateY(-2px); }
+  .route-card.congested { border-left-color:var(--red); }
+  .route-card.moderate  { border-left-color:var(--orange); }
+  .route-card.clear     { border-left-color:var(--green); }
+  .route-card .rname { font-size:13.5px; font-weight:700; line-height:1.35; }
+  .route-card .rmeta { font-size:11.5px; color:var(--muted); }
+  .route-card .rreason { font-size:11px; font-weight:700; color:var(--red); background:var(--red-bg); padding:5px 9px; border-radius:7px; display:inline-flex; align-items:center; gap:5px; width:fit-content; }
+  .route-card .rstatus-row { display:flex; align-items:center; justify-content:space-between; }
+  .pill { display:inline-flex; align-items:center; gap:5px; padding:4px 11px; border-radius:20px; font-size:11px; font-weight:700; }
+  .pill.clear { background:var(--green-bg); color:var(--green); }
+  .pill.moderate { background:var(--orange-bg); color:var(--orange); }
+  .pill.congested { background:var(--red-bg); color:var(--red); }
+  .route-card .rtime { font-size:12.5px; font-weight:700; }
+  .route-card .rtime.up { color:var(--red); }
+  .route-card .rtime.ok { color:var(--green); }
+  .route-card .rcard-actions { display:flex; gap:8px; margin-top:2px; }
+  .rcard-actions button {
+    flex:1; padding:7px 10px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer; border:1.5px solid var(--border); background:#fff;
+  }
+  .rcard-actions .edit-btn:hover { border-color:var(--blue); color:var(--blue); }
+  .rcard-actions .del-btn:hover { border-color:var(--red); color:var(--red); }
+
+  .landmark-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px,1fr)); gap:12px; }
+  .lm-card { background:var(--panel); border:1px solid var(--border); border-radius:11px; padding:12px 14px; box-shadow:var(--shadow); display:flex; gap:10px; align-items:flex-start; }
+  .lm-card .lm-ic { font-size:18px; }
+  .lm-card .lm-name { font-size:12.5px; font-weight:700; }
+  .lm-card .lm-addr { font-size:11px; color:var(--muted); margin-top:2px; }
+
+  .empty-state, .loading-state { padding:50px 20px; text-align:center; color:var(--muted); font-size:13px; }
+  .refresh-note { font-size:11px; color:var(--muted); margin-top:20px; text-align:center; }
+  .see-more { text-align:center; margin-top:14px; }
+  .see-more button { background:none; border:none; color:var(--blue); font-weight:700; font-size:12px; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge"><img src="assets/gmda-logo.jpg" alt="GMDA Logo"></div>
+  <div class="htext">
+    <div class="sys">GMDA Traffic Decongestion System</div>
+    <div class="org">Admin Dashboard</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn-add" id="add-route-btn">+ Add Route</button>
+  <span class="who" id="who-label" style="margin-left:14px"></span>
+  <button class="btn-pw" id="pw-btn">Change Password</button>
+  <button class="btn-logout" id="logout-btn">Log Out</button>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div>
+      <h1>City-Wide Route Overview</h1>
+      <div class="sub">Live congestion across all monitored routes — add, edit, or pin any route below.</div>
+    </div>
+    <span class="source-badge" id="source-badge"></span>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="num" id="s-total">–</div>
+      <div class="lbl">Total Routes</div>
+    </div>
+    <div class="stat-card congested">
+      <div class="num" id="s-congested">–</div>
+      <div class="lbl">Congested</div>
+    </div>
+    <div class="stat-card moderate">
+      <div class="num" id="s-moderate">–</div>
+      <div class="lbl">Moderate</div>
+    </div>
+    <div class="stat-card clear">
+      <div class="num" id="s-clear">–</div>
+      <div class="lbl">Clear</div>
+    </div>
+    <div class="stat-card malls">
+      <div class="num" id="s-malls">–</div>
+      <div class="lbl">Malls Tracked</div>
+    </div>
+    <div class="stat-card hospitals">
+      <div class="num" id="s-hospitals">–</div>
+      <div class="lbl">Hospitals Tracked</div>
+    </div>
+  </div>
+
+  <div class="bar" id="bar"></div>
+
+  <!-- ===== Hourly Rush Chart ===== -->
+  <div class="chart-card">
+    <div class="chart-head">
+      <div>
+        <div class="chart-title">&#128200; Hourly Rush Pattern — 24-Hour Congestion Index</div>
+        <div class="chart-sub">Typical city-wide congestion level by hour, based on historical commute patterns. Current hour is highlighted.</div>
+      </div>
+      <div class="legend">
+        <span class="item"><span class="sw" style="background:linear-gradient(90deg,#22c55e,#16a34a)"></span>Light</span>
+        <span class="item"><span class="sw" style="background:linear-gradient(90deg,#fb923c,#ea580c)"></span>Moderate</span>
+        <span class="item"><span class="sw" style="background:linear-gradient(90deg,#f87171,#b91c1c)"></span>Heavy</span>
+      </div>
+    </div>
+    <div class="rush-grid">
+      <div>
+        <canvas id="hourly-chart" height="230"></canvas>
+      </div>
+      <div class="rush-details" id="rush-details"><!-- filled by JS --></div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-head">
+      <div>
+        <div class="chart-title">Congestion by Route — Live Travel Time</div>
+        <div class="chart-sub">Each bar shows current travel time vs. free-flow normal time.</div>
+      </div>
+      <div class="legend">
+        <span class="item"><span class="sw" style="background:linear-gradient(90deg,#22c55e,#16a34a)"></span>Clear</span>
+        <span class="item"><span class="sw" style="background:linear-gradient(90deg,#fb923c,#ea580c)"></span>Moderate</span>
+        <span class="item"><span class="sw" style="background:linear-gradient(90deg,#f87171,#b91c1c)"></span>Congested</span>
+      </div>
+    </div>
+    <div id="histogram"></div>
+  </div>
+
+  <div class="section-title">&#128663; All Routes — Live Status &amp; Management</div>
+  <div class="routes-grid" id="routes-grid"></div>
+  <div class="empty-state" id="empty-state" style="display:none">No routes found. Click "+ Add Route" to create one.</div>
+  <div class="loading-state" id="loading-state">Loading live congestion data…</div>
+
+  <div class="section-title" style="margin-top:34px">&#127978; Malls &amp; &#127973; Hospitals Tracked on the Public Map</div>
+  <div class="landmark-grid" id="landmark-grid"></div>
+  <div class="see-more" id="lm-see-more" style="display:none"><button onclick="showAllLandmarks()">Show all landmarks &rarr;</button></div>
+
+  <div class="refresh-note" id="refresh-note"></div>
+</main>
+
+<!-- Change Password Modal -->
+<div class="overlay" id="pw-overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Change Password</h2>
+      <button class="modal-close" id="pw-close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-msg" id="pw-msg"></div>
+      <form id="pw-form">
+        <div class="field">
+          <label>Current Password</label>
+          <input type="password" id="pw-current" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label>New Password (min 6 characters)</label>
+          <input type="password" id="pw-new" autocomplete="new-password" minlength="6" required>
+        </div>
+        <div class="field">
+          <label>Confirm New Password</label>
+          <input type="password" id="pw-confirm" autocomplete="new-password" minlength="6" required>
+        </div>
+      </form>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-secondary" id="pw-cancel">Cancel</button>
+      <button class="btn-primary" id="pw-save">Update Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Route Modal -->
+<div class="overlay" id="route-overlay">
+  <div class="modal wide">
+    <div class="modal-head">
+      <h2 id="route-modal-title">Add Route</h2>
+      <button class="modal-close" id="route-close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-msg" id="route-msg"></div>
+      <form id="route-form">
+        <div class="field" id="route-id-field">
+          <label>Route ID (e.g. r26) — cannot be changed later</label>
+          <input type="text" id="r-id" placeholder="r26">
+        </div>
+        <div class="field">
+          <label>Route Name</label>
+          <input type="text" id="r-name" placeholder="e.g. Sector 29 → Cyber Hub" required>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Distance (km)</label>
+            <input type="text" inputmode="decimal" id="r-dist" placeholder="5.2" required>
+          </div>
+          <div class="field">
+            <label>Normal Time (min)</label>
+            <input type="text" inputmode="decimal" id="r-normal" placeholder="10" required>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>From — Lat, Lng</label>
+            <input type="text" id="r-from" placeholder="28.4595, 77.0266" required>
+          </div>
+          <div class="field">
+            <label>To — Lat, Lng</label>
+            <input type="text" id="r-to" placeholder="28.4721, 77.0726" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>Via — Lat, Lng (optional waypoint)</label>
+          <input type="text" id="r-via" placeholder="optional">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Status Override</label>
+            <select id="r-status">
+              <option value="">Auto (live/simulated)</option>
+              <option value="clear">Clear</option>
+              <option value="moderate">Moderate</option>
+              <option value="congested">Congested</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Current Time Override (min, optional)</label>
+            <input type="text" inputmode="decimal" id="r-currentmin" placeholder="leave blank for auto">
+          </div>
+        </div>
+        <div class="field">
+          <label>Sudden Breakout Reason (optional)</label>
+          <select id="r-reason">
+            <option value="">— None —</option>
+          </select>
+          <div class="field-hint">Shown to citizens on the live map when this route is pinned Congested/Moderate.</div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-secondary" id="route-cancel">Cancel</button>
+      <button class="btn-primary" id="route-save">Save Route</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+    ? 'http://localhost:4000/api'
+    : `${location.origin}/api`;
+
+  // ---- session guard ----
+  const token = sessionStorage.getItem('gmda_admin_token');
+  if (!token) window.location.href = 'login.html';
+
+  async function apiFetch(path, opts = {}) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...opts,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(opts.headers || {}) },
+    });
+    if (res.status === 401) {
+      sessionStorage.removeItem('gmda_admin_token');
+      window.location.href = 'login.html';
+      throw new Error('Session expired');
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+    return data;
+  }
+
+  apiFetch('/auth/me').then(me => {
+    document.getElementById('who-label').textContent = `Signed in as ${me.username}`;
+  }).catch(() => {});
+
+  document.getElementById('logout-btn').addEventListener('click', () => {
+    sessionStorage.removeItem('gmda_admin_token');
+    sessionStorage.removeItem('gmda_admin_user');
+    window.location.href = 'login.html';
+  });
+
+  // ---- change password modal ----
+  const pwOverlay = document.getElementById('pw-overlay');
+  const pwMsg = document.getElementById('pw-msg');
+  function openPwModal() {
+    document.getElementById('pw-form').reset();
+    pwMsg.style.display = 'none'; pwMsg.className = 'modal-msg';
+    pwOverlay.classList.add('open');
+  }
+  function closePwModal() { pwOverlay.classList.remove('open'); }
+  document.getElementById('pw-btn').addEventListener('click', openPwModal);
+  document.getElementById('pw-close').addEventListener('click', closePwModal);
+  document.getElementById('pw-cancel').addEventListener('click', closePwModal);
+  pwOverlay.addEventListener('click', (e) => { if (e.target === pwOverlay) closePwModal(); });
+
+  document.getElementById('pw-save').addEventListener('click', async () => {
+    const current = document.getElementById('pw-current').value;
+    const next = document.getElementById('pw-new').value;
+    const confirmVal = document.getElementById('pw-confirm').value;
+    pwMsg.style.display = 'none'; pwMsg.className = 'modal-msg';
+    if (!current || !next || !confirmVal) {
+      pwMsg.textContent = 'Please fill in all fields.'; pwMsg.className = 'modal-msg error'; pwMsg.style.display = 'block'; return;
+    }
+    if (next.length < 6) {
+      pwMsg.textContent = 'New password must be at least 6 characters.'; pwMsg.className = 'modal-msg error'; pwMsg.style.display = 'block'; return;
+    }
+    if (next !== confirmVal) {
+      pwMsg.textContent = 'New password and confirmation do not match.'; pwMsg.className = 'modal-msg error'; pwMsg.style.display = 'block'; return;
+    }
+    try {
+      await apiFetch('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: current, newPassword: next }) });
+      pwMsg.textContent = 'Password updated successfully.'; pwMsg.className = 'modal-msg success'; pwMsg.style.display = 'block';
+      document.getElementById('pw-form').reset();
+      setTimeout(closePwModal, 1400);
+    } catch (err) {
+      pwMsg.textContent = err.message; pwMsg.className = 'modal-msg error'; pwMsg.style.display = 'block';
+    }
+  });
+
+  // ---- incident reasons dropdown ----
+  apiFetch('/incident-reasons').then(reasons => {
+    const sel = document.getElementById('r-reason');
+    reasons.forEach(r => {
+      const opt = document.createElement('option'); opt.value = r; opt.textContent = r;
+      sel.appendChild(opt);
+    });
+  }).catch(() => {});
+
+  // ================= Add / Edit Route modal =================
+  const routeOverlay = document.getElementById('route-overlay');
+  const routeMsg = document.getElementById('route-msg');
+  let editingRouteId = null; // null = adding a new route
+
+  function parseLatLng(str) {
+    if (!str || !str.trim()) return null;
+    const parts = str.split(',').map(s => parseFloat(s.trim()));
+    if (parts.length !== 2 || parts.some(isNaN)) return null;
+    return { lat: parts[0], lng: parts[1] };
+  }
+
+  function openRouteModal(route) {
+    document.getElementById('route-form').reset();
+    routeMsg.style.display = 'none'; routeMsg.className = 'modal-msg';
+    editingRouteId = route ? route.id : null;
+    document.getElementById('route-modal-title').textContent = route ? 'Edit Route' : 'Add Route';
+    document.getElementById('route-id-field').style.display = route ? 'none' : 'block';
+    if (route) {
+      document.getElementById('r-id').value = route.id;
+      document.getElementById('r-name').value = route.name;
+      document.getElementById('r-dist').value = route.distKm;
+      document.getElementById('r-normal').value = route.normalMin;
+      document.getElementById('r-from').value = `${route.coords[0][0]}, ${route.coords[0][1]}`;
+      document.getElementById('r-to').value = `${route.coords[1][0]}, ${route.coords[1][1]}`;
+      document.getElementById('r-via').value = route.via ? `${route.via[0]}, ${route.via[1]}` : '';
+      document.getElementById('r-status').value = route.statusOverride || '';
+      document.getElementById('r-currentmin').value = route.currentMinOverride != null ? route.currentMinOverride : '';
+      document.getElementById('r-reason').value = route.incidentReason || '';
+    }
+    routeOverlay.classList.add('open');
+  }
+  function closeRouteModal() { routeOverlay.classList.remove('open'); }
+
+  document.getElementById('add-route-btn').addEventListener('click', () => openRouteModal(null));
+  document.getElementById('route-close').addEventListener('click', closeRouteModal);
+  document.getElementById('route-cancel').addEventListener('click', closeRouteModal);
+  routeOverlay.addEventListener('click', (e) => { if (e.target === routeOverlay) closeRouteModal(); });
+
+  document.getElementById('route-save').addEventListener('click', async () => {
+    routeMsg.style.display = 'none'; routeMsg.className = 'modal-msg';
+
+    const name = document.getElementById('r-name').value.trim();
+    const distKm = parseFloat(document.getElementById('r-dist').value);
+    const normalMin = parseInt(document.getElementById('r-normal').value, 10);
+    const from = parseLatLng(document.getElementById('r-from').value);
+    const to = parseLatLng(document.getElementById('r-to').value);
+    const via = parseLatLng(document.getElementById('r-via').value);
+    const statusOverride = document.getElementById('r-status').value || null;
+    const currentMinRaw = document.getElementById('r-currentmin').value;
+    const currentMinOverride = currentMinRaw.trim() === '' ? null : parseInt(currentMinRaw, 10);
+    const incidentReason = document.getElementById('r-reason').value || null;
+
+    if (!name || !distKm || !normalMin || !from || !to) {
+      routeMsg.textContent = 'Please fill in name, distance, normal time, and valid From/To coordinates (lat, lng).';
+      routeMsg.className = 'modal-msg error'; routeMsg.style.display = 'block';
+      return;
+    }
+
+    const payload = { name, distKm, normalMin, from, to, via, statusOverride, currentMinOverride, incidentReason };
+
+    try {
+      if (editingRouteId) {
+        await apiFetch(`/routes/${editingRouteId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      } else {
+        const id = document.getElementById('r-id').value.trim();
+        if (!id) {
+          routeMsg.textContent = 'Please provide a Route ID (e.g. r26).';
+          routeMsg.className = 'modal-msg error'; routeMsg.style.display = 'block';
+          return;
+        }
+        await apiFetch('/routes', { method: 'POST', body: JSON.stringify({ id, ...payload }) });
+      }
+      closeRouteModal();
+      loadDashboard();
+    } catch (err) {
+      routeMsg.textContent = err.message;
+      routeMsg.className = 'modal-msg error'; routeMsg.style.display = 'block';
+    }
+  });
+
+  async function deleteRoute(id, name) {
+    if (!confirm(`Delete route "${name}"? This cannot be undone.`)) return;
+    try {
+      await apiFetch(`/routes/${id}`, { method: 'DELETE' });
+      loadDashboard();
+    } catch (err) {
+      alert('Could not delete route: ' + err.message);
+    }
+  }
+
+  // ---- congestion simulation (mirrors index.html's live-map logic) ----
+  const TOMTOM_API_KEY = 'PXGxgu3gIGdCJm3MwH6shCMs1thPqLMw';
+  const TOMTOM_POLL_MINUTES = 5;
+
+  const INCIDENT_REASONS_FALLBACK = [
+    'Accident', 'Waterlogging / Flooding', 'VIP Movement', 'Road Construction',
+    'Vehicle Breakdown', 'Protest / Dharna', 'Festival / Event Crowd',
+    'Tree Fall', 'Pipeline / Sewer Work', 'Signal Malfunction',
+  ];
+  // Guards against a fetch that never resolves nor rejects (some ad-blockers
+  // silently hang blocked requests instead of erroring) — without this, one
+  // stuck TomTom call could freeze the whole dashboard forever.
+  function withTimeout(promise, ms) {
+    return Promise.race([
+      promise,
+      new Promise(resolve => setTimeout(() => resolve(null), ms)),
+    ]);
+  }
+  const randomCongestion = () => { const r = Math.random(); return r < .35 ? 'congested' : r < .65 ? 'moderate' : 'clear'; };
+  const delayForStatus = (s, n) => s === 'congested' ? n + Math.round(15 + Math.random() * 20)
+    : s === 'moderate' ? n + Math.round(5 + Math.random() * 9)
+    : n + Math.round(Math.random() * 2);
+  function pickReason(status) {
+    if (status === 'congested' && Math.random() < 0.75) return INCIDENT_REASONS_FALLBACK[Math.floor(Math.random() * INCIDENT_REASONS_FALLBACK.length)];
+    if (status === 'moderate' && Math.random() < 0.3) return INCIDENT_REASONS_FALLBACK[Math.floor(Math.random() * INCIDENT_REASONS_FALLBACK.length)];
+    return null;
+  }
+
+  function routeMidpoint(r) {
+    const mid = r.coords[Math.floor(r.coords.length / 2)];
+    return { lat: mid[0], lng: mid[1] };
+  }
+
+  function fetchTomTomFlow(lat, lng) {
+    const url = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=${lat},${lng}&key=${TOMTOM_API_KEY}`;
+    return fetch(url)
+      .then(r => { if (!r.ok) throw new Error('TomTom HTTP ' + r.status); return r.json(); })
+      .then(data => {
+        const fd = data.flowSegmentData;
+        if (!fd || !fd.freeFlowSpeed) return null;
+        const ratio = fd.currentSpeed / fd.freeFlowSpeed;
+        return ratio < 0.5 ? 'congested' : ratio < 0.8 ? 'moderate' : 'clear';
+      })
+      .catch(() => null);
+  }
+
+  async function computeLiveStatus(route) {
+    if (route.statusOverride) {
+      return {
+        status: route.statusOverride,
+        currentMin: route.currentMinOverride != null ? route.currentMinOverride : delayForStatus(route.statusOverride, route.normalMin),
+        reason: route.incidentReason || null,
+      };
+    }
+    let status;
+    if (TOMTOM_API_KEY) {
+      const { lat, lng } = routeMidpoint(route);
+      status = (await withTimeout(fetchTomTomFlow(lat, lng), 3000)) || randomCongestion();
+    } else {
+      status = randomCongestion();
+    }
+    return { status, currentMin: delayForStatus(status, route.normalMin), reason: pickReason(status) };
+  }
+
+  // ================= Hourly Rush chart =================
+  const HOURLY_INDEX = [14,10,7,6,8,14,28,55,86,94,72,52,46,49,52,57,66,81,93,96,82,61,42,24];
+  const HOUR_LABELS = Array.from({length:24}, (_,h) => {
+    const period = h < 12 ? 'AM' : 'PM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}${period}`;
+  });
+  function colorForIndex(v) {
+    if (v >= 75) return '#dc2626';
+    if (v >= 45) return '#ea580c';
+    return '#16a34a';
+  }
+
+  function renderHourlyChart() {
+    const ctx = document.getElementById('hourly-chart').getContext('2d');
+    const nowHour = new Date().getHours();
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: HOUR_LABELS,
+        datasets: [{
+          data: HOURLY_INDEX,
+          backgroundColor: HOURLY_INDEX.map((v, i) => i === nowHour ? '#1a4f96' : colorForIndex(v)),
+          borderRadius: 5,
+          maxBarThickness: 22,
+        }],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `Congestion index: ${ctx.raw}/100${ctx.dataIndex === nowHour ? '  (current hour)' : ''}`,
+            }
+          },
+        },
+        scales: {
+          y: { beginAtZero: true, max: 100, ticks: { stepSize: 25 }, grid: { color: '#eef2f8' } },
+          x: { grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  function renderRushDetails() {
+    const nowHour = new Date().getHours();
+    const worstHourIdx = HOURLY_INDEX.indexOf(Math.max(...HOURLY_INDEX));
+    const calmestHourIdx = HOURLY_INDEX.indexOf(Math.min(...HOURLY_INDEX));
+    const nowIndex = HOURLY_INDEX[nowHour];
+    const nowLabel = HOUR_LABELS[nowHour];
+
+    const chips = [
+      { ic:'&#128680;', lab:'Morning Peak', val:'8 AM – 10 AM', cls:'hot' },
+      { ic:'&#127749;', lab:'Evening Peak', val:'6 PM – 9 PM', cls:'hot' },
+      { ic:'&#9203;', lab:'Right Now', val:`${nowLabel} · Index ${nowIndex}/100`, cls: nowIndex>=75?'hot':nowIndex<=25?'cool':'' },
+      { ic:'&#128293;', lab:'Worst Hour Today', val:`${HOUR_LABELS[worstHourIdx]} · Index ${HOURLY_INDEX[worstHourIdx]}`, cls:'hot' },
+      { ic:'&#127808;', lab:'Calmest Hour', val:`${HOUR_LABELS[calmestHourIdx]} · Index ${HOURLY_INDEX[calmestHourIdx]}`, cls:'cool' },
+    ];
+    document.getElementById('rush-details').innerHTML = chips.map(c => `
+      <div class="rush-chip ${c.cls}">
+        <div class="ic">${c.ic}</div>
+        <div>
+          <div class="lab">${c.lab}</div>
+          <div class="val">${c.val}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  // ================= Landmarks (malls & hospitals) summary =================
+  let ALL_LANDMARKS = [];
+  function showAllLandmarks() { renderLandmarks(ALL_LANDMARKS.length); }
+  function renderLandmarks(limit) {
+    const grid = document.getElementById('landmark-grid');
+    const shown = limit ? ALL_LANDMARKS.slice(0, limit) : ALL_LANDMARKS.slice(0, 8);
+    grid.innerHTML = shown.map(l => `
+      <div class="lm-card">
+        <div class="lm-ic">${l.type === 'mall' ? '🏬' : '🏥'}</div>
+        <div>
+          <div class="lm-name">${l.name}</div>
+          <div class="lm-addr">${l.address || ''}</div>
+        </div>
+      </div>`).join('');
+    document.getElementById('lm-see-more').style.display = (!limit && ALL_LANDMARKS.length > 8) ? 'block' : 'none';
+  }
+  async function loadLandmarks() {
+    try {
+      ALL_LANDMARKS = await fetch(`${API_BASE}/landmarks`).then(r => r.json());
+      const malls = ALL_LANDMARKS.filter(l => l.type === 'mall').length;
+      const hospitals = ALL_LANDMARKS.filter(l => l.type === 'hospital').length;
+      document.getElementById('s-malls').textContent = malls;
+      document.getElementById('s-hospitals').textContent = hospitals;
+      renderLandmarks();
+    } catch (err) {
+      document.getElementById('s-malls').textContent = '–';
+      document.getElementById('s-hospitals').textContent = '–';
+    }
+  }
+
+  // ================= Route dashboard render =================
+  let ROUTES_CACHE = {};
+  function openRouteModalById(id) { openRouteModal(ROUTES_CACHE[id]); }
+
+  async function loadDashboard() {
+    const badge = document.getElementById('source-badge');
+    badge.innerHTML = TOMTOM_API_KEY
+      ? `<span class="dot" style="background:var(--green)"></span><span style="color:var(--green)">LIVE — TomTom Traffic Data</span>`
+      : `<span class="dot" style="background:var(--orange)"></span><span style="color:var(--orange)">SIMULATED — no TomTom key configured</span>`;
+
+    let routes;
+    try {
+      routes = await fetch(`${API_BASE}/routes`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    } catch (err) {
+      document.getElementById('loading-state').textContent = 'Could not load routes. Is the backend running?';
+      return;
+    }
+
+    document.getElementById('loading-state').style.display = 'none';
+    const grid = document.getElementById('routes-grid');
+    const empty = document.getElementById('empty-state');
+
+    if (!routes.length) {
+      empty.style.display = 'block';
+      grid.innerHTML = '';
+      return;
+    }
+    empty.style.display = 'none';
+
+    ROUTES_CACHE = {};
+    routes.forEach(r => { ROUTES_CACHE[r.id] = r; });
+
+    const withStatus = await Promise.all(routes.map(async r => ({ route: r, state: await computeLiveStatus(r) })));
+
+    let nc = 0, nm = 0, ncl = 0;
+    withStatus.forEach(({ state }) => {
+      if (state.status === 'congested') nc++;
+      else if (state.status === 'moderate') nm++;
+      else ncl++;
+    });
+
+    document.getElementById('s-total').textContent = routes.length;
+    document.getElementById('s-congested').textContent = nc;
+    document.getElementById('s-moderate').textContent = nm;
+    document.getElementById('s-clear').textContent = ncl;
+
+    const total = routes.length || 1;
+    document.getElementById('bar').innerHTML = `
+      <div style="width:${nc / total * 100}%; background:var(--red)"></div>
+      <div style="width:${nm / total * 100}%; background:var(--orange)"></div>
+      <div style="width:${ncl / total * 100}%; background:var(--green)"></div>`;
+
+    const order = { congested: 0, moderate: 1, clear: 2 };
+    withStatus.sort((a, b) => order[a.state.status] - order[b.state.status]);
+
+    const maxMin = Math.max(...withStatus.map(({ state }) => state.currentMin), 1);
+    document.getElementById('histogram').innerHTML = withStatus.map(({ route: r, state: s }) => {
+      const pct = Math.max((s.currentMin / maxMin) * 100, 6);
+      const showInside = pct > 18;
+      return `
+        <div class="hist-row">
+          <div class="hist-label" title="${r.name}">${r.name}</div>
+          <div class="hist-track">
+            <div class="hist-bar ${s.status}" style="width:${pct}%">
+              ${showInside ? `<span class="hist-val">${s.currentMin} min</span>` : ''}
+            </div>
+            ${!showInside ? `<span class="hist-val outside" style="position:absolute; left:${pct}%; top:50%; transform:translateY(-50%)">${s.currentMin} min</span>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
+    grid.innerHTML = withStatus.map(({ route: r, state: s }) => {
+      const delay = s.currentMin - r.normalMin;
+      const timeClass = delay > 5 ? 'up' : 'ok';
+      const label = s.status.charAt(0).toUpperCase() + s.status.slice(1);
+      const escAttr = (s) => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      return `
+        <div class="route-card ${s.status}">
+          <div class="rname">${r.name}</div>
+          <div class="rmeta">${r.distKm} km · ${r.normalMin} min normal${r.statusOverride ? ' · admin-pinned' : ''}</div>
+          ${s.reason ? `<div class="rreason">&#9888; ${s.reason}</div>` : ''}
+          <div class="rstatus-row">
+            <span class="pill ${s.status}">${label}</span>
+            <span class="rtime ${timeClass}">${s.currentMin} min${delay > 0 ? ` (+${delay})` : ''}</span>
+          </div>
+          <div class="rcard-actions">
+            <button class="edit-btn" onclick="openRouteModalById('${escAttr(r.id)}')">&#9998; Edit</button>
+            <button class="del-btn" onclick="deleteRoute('${escAttr(r.id)}', '${escAttr(r.name)}')">&#128465; Delete</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  try { renderHourlyChart(); }
+  catch (err) {
+    console.error('Hourly chart failed to render:', err);
+    const el = document.getElementById('hourly-chart');
+    if (el && el.parentElement) {
+      el.parentElement.innerHTML = '<div style="padding:30px;text-align:center;color:var(--muted);font-size:12.5px">Chart library failed to load (likely blocked by an ad-blocker or offline network). Everything else on this dashboard still works.</div>';
+    }
+  }
+  try { renderRushDetails(); } catch (err) { console.error('Rush details failed to render:', err); }
+  try { loadLandmarks(); } catch (err) { console.error('Landmarks failed to load:', err); }
+  try { loadDashboard(); } catch (err) { console.error('Dashboard failed to load:', err); }
+  setInterval(loadDashboard, TOMTOM_POLL_MINUTES * 60 * 1000);
+  document.getElementById('refresh-note').textContent = `Auto-refreshes every ${TOMTOM_POLL_MINUTES} minutes.`;
+</script>
+
+</body>
+</html>

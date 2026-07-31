@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GMDA – Traffic Decongestion System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --navy:    #0d2d5e;
+      --blue:    #1a4f96;
+      --gold:    #f59e0b;
+      --gold-lt: #fef3c7;
+
+      
+      --panel:   #ffffff;
+      --bg:      #f0f4fa;
+      --border:  #d8e4f0;
+      --text:    #1a2636;
+      --muted:   #607080;
+      --green:   #15803d;
+      --red:     #b91c1c;
+      --orange:  #c2410c;
+      --route-red:    #c0152b;
+      --route-orange: #e0670d;
+      --route-green:  #129b4f;
+      --route-outline: rgba(10,16,26,.55);
+      --radius:  10px;
+      --shadow:  0 4px 20px rgba(13,45,94,.12);
+    }
+    html, body { height:100%; font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); overflow:hidden; }
+    .app { display:grid; grid-template-rows:70px 1fr; grid-template-columns:1fr; height:100vh; }
+
+    
+    header {
+      grid-column: 1/-1;
+      display:flex; align-items:center; gap:16px; padding:0 24px;
+      background:linear-gradient(100deg, var(--navy) 0%, var(--blue) 55%, #13d6c3 100%);
+      border-bottom:3px solid var(--gold);
+      box-shadow:0 3px 16px rgba(20, 79, 116, 0.4);
+    }
+    .logo-wrap {
+      flex-shrink:0; position:relative;
+      width:58px; height:58px;
+      border-radius:10px;
+      background:#fff;
+      border:2px solid var(--gold);
+      box-shadow:0 0 0 3px rgba(245,158,11,.2), 0 2px 10px rgba(0,0,0,.25);
+      display:flex; align-items:center; justify-content:center;
+      padding:4px;
+    }
+    .logo-wrap img {
+      width:100%; height:100%;
+      object-fit:contain; object-position:center;
+      display:block;
+    }
+    .header-text {
+      display:flex; flex-direction:column; gap:2px;
+    }
+    .header-text .sys { font-size:16px; font-weight:800; color:#fff; letter-spacing:.3px; }
+    .header-text .org { font-size:10px; font-weight:500; color:var(--gold); letter-spacing:1.6px; text-transform:uppercase; }
+    .hd-divider { width:1px; height:36px; background:rgba(255,255,255,.2); margin:0 4px; }
+    .header-spacer { flex:1; }
+    .live-badge {
+      display:flex; align-items:center; gap:8px;
+      padding:7px 18px; border-radius:24px;
+      background:rgba(4,120,87,.25); border:2px solid #eaf1ef;
+    }
+    .live-dot { width:10px; height:10px; border-radius:50%; background:#f8f2f1; animation:blink 1.3s infinite; }
+    @keyframes blink { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.25;transform:scale(1.6)} }
+    .live-badge span { font-size:14px; font-weight:900; color:#e8dfdc; letter-spacing:1px; }
+
+    
+    aside {
+      position:fixed; z-index:900; top:82px; left:12px;
+      width:328px; max-height:calc(100vh - 110px);
+      background:rgba(255,255,255,.97); overflow-y:auto;
+      border:1px solid var(--border); border-radius:12px;
+      box-shadow:0 6px 24px rgba(13,45,94,.18);
+      backdrop-filter:blur(8px);
+      display:flex; flex-direction:column;
+    }
+    aside::-webkit-scrollbar { width:4px; }
+    aside::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+    
+    
+
+    
+    .s-section { padding:14px 16px; border-bottom:1px solid var(--border); }
+    .s-label {
+      font-size:9.5px; font-weight:800; text-transform:uppercase;
+      letter-spacing:2px; color:var(--blue); margin-bottom:10px;
+      display:flex; align-items:center; gap:6px;
+    }
+    .s-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    
+    .ft-row { display:flex; align-items:flex-start; gap:10px; margin-bottom:10px; }
+    .ft-marker {
+      width:30px; height:30px; flex-shrink:0; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:12.5px; font-weight:800; margin-top:6px;
+    }
+    .ft-marker.a { background:#dbeafe; color:var(--blue); border:1.5px solid #93c5fd; }
+    .ft-marker.b { background:#fee2e2; color:var(--red);  border:1.5px solid #fca5a5; }
+    .ft-field { flex:1; position:relative; }
+    .ft-field label { font-size:10.5px; color:var(--muted); font-weight:600; display:flex; align-items:center; gap:5px; margin-bottom:4px; }
+    .ft-tip {
+      width:14px; height:14px; border-radius:50%; background:var(--border); color:var(--muted);
+      font-size:9px; font-weight:800; display:inline-flex; align-items:center; justify-content:center;
+      cursor:help; flex-shrink:0; position:relative;
+    }
+    .ft-tip:hover { background:var(--blue); color:#fff; }
+    .ft-tip .ft-tip-box {
+      display:none; position:absolute; left:0; top:18px; z-index:50;
+      width:200px; background:var(--navy); color:#fff; font-size:10.5px; font-weight:500;
+      line-height:1.5; padding:8px 10px; border-radius:8px; box-shadow:var(--shadow);
+    }
+    .ft-tip:hover .ft-tip-box { display:block; }
+    .ft-field input {
+      width:100%; padding:13px 14px;
+      border:1.5px solid var(--border); border-radius:var(--radius);
+      background:var(--bg); color:var(--text); font-size:14px; font-weight:500; outline:none;
+      transition:border-color .2s, box-shadow .2s;
+    }
+    .ft-field input:focus { border-color:var(--blue); box-shadow:0 0 0 3px rgba(26,79,150,.1); }
+    .ft-field input::placeholder { color:#a0aec0; font-size:12.5px; }
+    .sr-drop {
+      position:absolute; z-index:9999; top:calc(100% + 4px); left:0; right:0;
+      background:var(--panel); border:1px solid var(--border);
+      border-radius:var(--radius); max-height:160px; overflow-y:auto;
+      display:none; box-shadow:var(--shadow);
+    }
+    .sr-item {
+      padding:9px 12px; font-size:12.5px; cursor:pointer;
+      border-bottom:1px solid var(--border); color:var(--text);
+      transition:background .15s;
+    }
+    .sr-item:hover { background:#eff6ff; color:var(--blue); }
+    .connector-line {
+      width:2px; height:14px; background:var(--border);
+      margin:0 auto; margin-left:14px; margin-bottom:0;
+    }
+    .btn-row { display:flex; gap:8px; margin-top:4px; }
+    .btn-primary {
+      flex:1; padding:9px; border:none; border-radius:var(--radius);
+      background:var(--blue); color:#fff;
+      font-size:12px; font-weight:700; cursor:pointer;
+      transition:background .2s; display:flex; align-items:center; justify-content:center; gap:5px;
+    }
+    .btn-primary:hover { background:#1240a0; }
+    .btn-secondary {
+      padding:9px 14px; border:1.5px solid var(--border); border-radius:var(--radius);
+      background:var(--panel); color:var(--muted);
+      font-size:12px; font-weight:600; cursor:pointer; transition:all .2s;
+    }
+    .btn-secondary:hover { border-color:var(--red); color:var(--red); }
+
+    
+    .mode-row { display:flex; gap:6px; margin-top:10px; }
+    .mode-btn {
+      flex:1; padding:8px 4px; border:1.5px solid var(--border);
+      border-radius:var(--radius); background:var(--bg); 
+      color:var(--muted); font-size:10.5px; font-weight:700;
+      cursor:pointer; text-align:center; transition:all .2s;
+      display:flex; flex-direction:column; align-items:center; gap:3px;
+    }
+    .mode-btn .mi { font-size:15px; }
+    .mode-btn.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+    .mode-btn:hover:not(.active) { border-color:var(--blue); color:var(--blue); background:#eff6ff; }
+
+    #route-result {
+      display:none; margin-top:8px; padding:9px 11px; border-radius:var(--radius);
+      background:#eff6ff; border:1px solid #bfdbfe;
+      font-size:11.5px; color:var(--blue); line-height:1.7;
+    }
+
+    -----------------------------
+    .layer-row { display:flex; gap:6px; }
+    .layer-btn {
+      flex:1; padding:7px 6px; border:1.5px solid var(--border);
+      border-radius:var(--radius); background:var(--bg);
+      color:var(--muted); font-size:11px; font-weight:700;
+      cursor:pointer; text-align:center; transition:all .2s;
+    }
+    .layer-btn.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+    .layer-btn:hover:not(.active) { border-color:var(--blue); color:var(--blue); background:#eff6ff; }
+
+    
+    
+
+    
+    #map { grid-row:2; grid-column:1/-1; width:100%; height:100%; position:relative; z-index:1; user-select:none; -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; }
+    body.measure-dragging { user-select:none !important; -webkit-user-select:none !important; cursor:crosshair !important; }
+    #map.topo-mode .leaflet-tile-pane { filter: grayscale(.55) brightness(1.12) contrast(.75) saturate(.6); opacity:.8; }
+    .leaflet-control-attribution { display:none !important; }
+    .leaflet-control-container .leaflet-top.leaflet-left { left:344px; }
+    .leaflet-routing-container { display:none !important; }
+    .leaflet-tooltip {
+      background:rgba(255,255,255,.97) !important;
+      border:1px solid var(--blue) !important; color:var(--blue) !important;
+      font-size:11px !important; font-weight:700 !important;
+      border-radius:6px !important; box-shadow:0 2px 8px rgba(0,0,0,.1) !important;
+    }
+    .leaflet-tooltip::before { display:none !important; }
+    .leaflet-popup-content-wrapper {
+      background:#fff !important; border:1px solid var(--border) !important;
+      color:var(--text) !important; border-radius:var(--radius) !important;
+      box-shadow:var(--shadow) !important;
+    }
+    .leaflet-popup-tip { background:#fff !important; }
+
+    
+    .fp {
+      position:absolute; z-index:800;
+      background:rgba(255,255,255,.97);
+      border:1px solid var(--border); border-radius:12px;
+      box-shadow:0 6px 24px rgba(13,45,94,.15);
+      backdrop-filter:blur(8px);
+      overflow:hidden;
+    }
+    .fp-header {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:9px 14px; cursor:pointer;
+      background:linear-gradient(90deg, #f0f5ff 0%, #e8f0fe 100%);
+      border-bottom:1px solid var(--border);
+      user-select:none;
+    }
+    .fp-title {
+      font-size:10.5px; font-weight:800; color:var(--blue);
+      text-transform:uppercase; letter-spacing:1.5px;
+      display:flex; align-items:center; gap:6px;
+    }
+    .fp-chevron { font-size:10px; color:var(--muted); transition:transform .2s; }
+    .fp-chevron.open { transform:rotate(180deg); }
+    .fp-body { padding:12px 14px; }
+
+    
+    #measure-panel { top:12px; left:356px; min-width:230px; }
+    .m-btns { display:flex; gap:7px; }
+    .m-btn {
+      flex:1; padding:8px 10px; border:1.5px solid var(--border);
+      border-radius:var(--radius); background:var(--bg);
+      color:var(--text); font-size:11.5px; font-weight:600;
+      cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;
+      transition:all .2s;
+    }
+    .m-btn:hover { border-color:var(--blue); color:var(--blue); background:#eff6ff; }
+    .m-btn.active { background:#eff6ff; border-color:var(--blue); color:var(--blue); }
+    .m-btn.del { color:var(--red); }
+    .m-btn.del:hover { border-color:var(--red); background:#fef2f2; }
+    #m-out {
+      margin-top:9px; padding:8px 10px; border-radius:var(--radius);
+      background:#f0f7ff; border:1px solid #c3d9f8;
+      font-size:11.5px; color:var(--blue); display:none; line-height:1.7;
+    }
+    #m-hint { font-size:10px; color:var(--muted); margin-top:5px; display:none; }
+
+    
+    #right-stack {
+      position:absolute; z-index:800; top:12px; right:12px;
+      display:flex; flex-direction:column; gap:12px;
+      max-width:300px;
+    }
+    #legend-panel, #trip-panel { position:relative; top:auto; right:auto; left:auto; bottom:auto; }
+    #legend-panel { min-width:205px; }
+    .leg-row { display:flex; align-items:center; gap:9px; margin-bottom:7px; font-size:11.5px; color:var(--text); }
+    .leg-dot  { width:13px; height:13px; border-radius:50%; flex-shrink:0; border:2px solid rgba(0,0,0,.1); }
+    .leg-line { width:32px; height:7px; border-radius:3px; flex-shrink:0; box-shadow:0 1px 4px rgba(0,0,0,.30); }
+    .leg-sep  { height:1px; background:var(--border); margin:7px 0; }
+
+    
+    #route-info {
+      bottom:14px; right:12px; min-width:210px;
+      display:none; padding:14px 16px;
+    }
+    #ri-title { color:var(--blue); font-weight:800; margin-bottom:10px; font-size:13px; }
+    .ri-row { display:flex; justify-content:space-between; gap:10px; margin-bottom:5px; font-size:12px; }
+    .ri-lbl { color:var(--muted); }
+    .ri-val { font-weight:700; color:var(--text); }
+
+    
+    #trip-panel {
+      display:none; min-width:260px; max-width:300px;
+      padding:0;
+    }
+    #trip-panel .tp-route {
+      padding:10px 14px; font-size:11.5px; font-weight:700; color:var(--blue);
+      background:linear-gradient(90deg, #f0f5ff 0%, #e8f0fe 100%);
+      border-bottom:1px solid var(--border);
+      display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+    }
+    #trip-panel .tp-route .muted { color:var(--muted); font-weight:600; font-size:10.5px; }
+    .tp-dist-badge {
+      margin-left:auto; font-size:10.5px; font-weight:800; color:var(--navy);
+      background:#fff; border:1px solid var(--border); border-radius:20px; padding:2px 9px;
+    }
+    .tp-modes { display:flex; flex-direction:column; gap:6px; padding:10px; }
+    .tp-mode {
+      display:flex; align-items:center; gap:10px;
+      border:1.5px solid var(--border); border-radius:var(--radius);
+      padding:8px 10px; cursor:pointer; transition:all .2s;
+      background:var(--bg);
+    }
+    .tp-mode:hover { border-color:var(--blue); background:#eff6ff; }
+    .tp-mode.sel { border-color:var(--blue); background:#eff6ff; box-shadow:0 0 0 2px rgba(26,79,150,.12); }
+    .tp-mode .mi { font-size:18px; line-height:1; flex-shrink:0; width:24px; text-align:center; }
+    .tp-mode .tp-info { flex:1; }
+    .tp-mode .mt { font-size:14px; font-weight:800; color:var(--text); line-height:1.25; }
+    .tp-mode .ml { font-size:9.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; font-weight:700; }
+    .tp-mode .tp-best {
+      font-size:8.5px; font-weight:800; color:var(--route-green);
+      background:#dcfce7; border-radius:8px; padding:2px 6px; flex-shrink:0;
+    }
+    .tp-go-btn {
+      width:100%; padding:10px; border:none; background:var(--blue); color:#fff;
+      font-size:12px; font-weight:700; cursor:pointer; transition:background .2s;
+    }
+    .tp-go-btn:hover { background:#1240a0; }
+
+    
+    
+    #location-status {
+      position:absolute; z-index:950; bottom:16px; left:356px;
+      display:none; align-items:center; gap:8px;
+      background:var(--navy); color:#fff; border-radius:24px;
+      padding:8px 16px; font-size:11.5px; font-weight:600;
+      box-shadow:0 4px 14px rgba(13,45,94,.3);
+      animation:fadeUp .2s ease;
+    }
+    #location-status .ls-spin {
+      width:11px; height:11px; border-radius:50%;
+      border:2px solid rgba(255,255,255,.35); border-top-color:#fff;
+      animation:spin .8s linear infinite; flex-shrink:0;
+    }
+    #location-status .ls-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    #nav-hud {
+      position:absolute; z-index:950; top:12px; left:50%; transform:translateX(-50%);
+      display:none; min-width:300px; max-width:92vw;
+      background:var(--navy); color:#fff; border-radius:14px;
+      box-shadow:0 10px 36px rgba(13,45,94,.4); overflow:hidden;
+    }
+    #nav-hud .nav-top {
+      display:flex; align-items:center; gap:12px; padding:14px 16px;
+      background:linear-gradient(100deg, var(--navy), var(--blue));
+    }
+    #nav-hud .nav-icon { font-size:26px; flex-shrink:0; }
+    #nav-hud .nav-main { flex:1; }
+    #nav-hud .nav-eta { font-size:19px; font-weight:900; line-height:1.15; }
+    #nav-hud .nav-sub { font-size:11px; opacity:.85; font-weight:600; margin-top:2px; }
+    #nav-hud .nav-end {
+      background:rgba(255,255,255,.15); border:none; color:#fff;
+      border-radius:8px; padding:8px 12px; font-size:11px; font-weight:700;
+      cursor:pointer; flex-shrink:0; transition:background .2s;
+    }
+    #nav-hud .nav-end:hover { background:rgba(255,255,255,.28); }
+    #nav-hud .nav-progress-wrap { padding:10px 16px 14px; }
+    #nav-hud .nav-progress-bar { height:7px; border-radius:5px; background:rgba(255,255,255,.18); overflow:hidden; }
+    #nav-hud .nav-progress-fill { height:100%; background:var(--gold); transition:width .4s; }
+    #nav-hud .nav-dest { font-size:10.5px; opacity:.8; margin-top:7px; display:flex; justify-content:space-between; }
+
+    @media (max-width: 640px) {
+      #right-stack { right:8px; left:8px; max-width:none; }
+    }
+
+    
+    .pm { width:14px; height:14px; border-radius:50%; border:2.5px solid #fff; }
+    .pm.red    { background:var(--red);    animation:pr 1.6s infinite; }
+    .pm.orange { background:var(--orange); animation:po 1.6s infinite; }
+    .pm.green  { background:var(--green);  animation:pg 1.6s infinite; }
+    @keyframes pr { 0%,100%{box-shadow:0 0 0 0 rgba(200,30,30,.5)} 70%{box-shadow:0 0 0 8px rgba(200,30,30,0)} }
+    @keyframes po { 0%,100%{box-shadow:0 0 0 0 rgba(194,65,12,.5)} 70%{box-shadow:0 0 0 8px rgba(194,65,12,0)} }
+    @keyframes pg { 0%,100%{box-shadow:0 0 0 0 rgba(4,120,87,.5)}  70%{box-shadow:0 0 0 8px rgba(4,120,87,0)} }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+    aside { animation:fadeUp .35s ease; }
+
+    
+    #overview-btn {
+      width:100%; background:var(--navy); color:#fff; border:none; border-radius:var(--radius);
+      padding:11px 16px; font-size:12.5px; font-weight:700; cursor:pointer;
+      display:flex; align-items:center; justify-content:center; gap:8px;
+      box-shadow:0 3px 10px rgba(13,45,94,.25);
+      transition:all .2s;
+    }
+    #overview-btn:hover { background:var(--blue); transform:translateY(-1px); }
+    #overview-btn.active { background:var(--blue); }
+    #overview-btn .ob-dot { width:8px; height:8px; border-radius:50%; background:var(--gold); animation:blink 1.3s infinite; flex-shrink:0; }
+
+    #overview-panel {
+      display:none;
+      margin-top:10px;
+      background:var(--bg); border:1px solid var(--border);
+      border-radius:12px; overflow:hidden;
+      animation:fadeUp .2s ease;
+    }
+    #overview-panel .ov-head {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 14px; background:linear-gradient(100deg, var(--navy), var(--blue));
+      color:#fff;
+    }
+    #overview-panel .ov-head span { font-size:12.5px; font-weight:800; letter-spacing:.5px; }
+    .ov-stats { display:grid; grid-template-columns:repeat(3,1fr); padding:14px 8px; }
+    .ov-stat { text-align:center; padding:0 4px; }
+    .ov-stat .v { font-size:24px; font-weight:900; line-height:1; }
+    .ov-stat .l { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:5px; font-weight:700; }
+    .ov-bar-wrap { padding:0 16px 16px; }
+    .ov-bar { height:10px; border-radius:6px; overflow:hidden; display:flex; background:var(--border); }
+    .ov-bar div { height:100%; }
+    .ov-legend { display:flex; justify-content:space-between; font-size:9.5px; color:var(--muted); margin-top:6px; font-weight:600; }
+    .ov-list { max-height:200px; overflow-y:auto; padding:0 10px 12px; }
+    .ov-row {
+      display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:8px;
+      cursor:pointer; transition:background .15s; font-size:11px;
+    }
+    .ov-row:hover { background:var(--bg); }
+    .ov-row .od { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+    .ov-row .on { flex:1; color:var(--text); font-weight:600; line-height:1.3; }
+    .ov-row .ot { font-weight:800; font-size:10px; flex-shrink:0; }
+
+    
+    .me-marker { position:relative; width:22px; height:22px; }
+    .me-marker .pulse {
+      position:absolute; inset:0; border-radius:50%; background:rgba(26,79,150,.35);
+      animation:mePulse 2s infinite;
+    }
+    .me-marker .dot {
+      position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+      width:14px; height:14px; border-radius:50%; background:#1a4f96;
+      border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4);
+    }
+    @keyframes mePulse { 0%{transform:scale(.4);opacity:.9} 100%{transform:scale(2.2);opacity:0} }
+
+    /* Route overview polish: animated dashes flowing from start -> end give a
+       sense of live movement/direction instead of a static painted line, and
+       a cleaner tooltip style than Leaflet's plain default box. */
+    @keyframes routeFlow { to { stroke-dashoffset: -32; } }
+    .route-flow-dash { stroke-dasharray: 1 15; stroke-linecap: round; animation: routeFlow 1.1s linear infinite; pointer-events: none; }
+    .route-tooltip {
+      background: rgba(20,26,38,.92) !important; color:#fff !important; border:none !important;
+      border-radius:6px !important; padding:5px 9px !important; font-size:11px !important; font-weight:600 !important;
+      box-shadow:0 2px 10px rgba(0,0,0,.25) !important;
+    }
+    .route-tooltip::before { border-top-color: rgba(20,26,38,.92) !important; }
+    @keyframes nodePop { from { r:0; opacity:0 } to { opacity:1 } }
+    .route-node-start, .route-node-end { animation: nodePop .35s ease-out; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="logo-wrap">
+    <img src="assets/gmda-logo.jpg" alt="GMDA Logo">
+  </div>
+  <div class="header-text">
+    <span class="sys">Traffic Decongestion System</span>
+    <span class="org">Gurugram Metropolitan Development Authority</span>
+  </div>
+  <div class="hd-divider"></div>
+  <div class="header-spacer"></div>
+  <a href="login.html" style="display:flex;align-items:center;gap:6px;padding:7px 16px;border-radius:24px;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.35);color:#fff;font-size:12.5px;font-weight:700;text-decoration:none;margin-right:12px;">
+    &#128100; Admin Login
+  </a>
+  <div class="live-badge">
+    <span class="live-dot"></span>
+    <span>LIVE TRAFFIC DATA</span>
+  </div>
+</header>
+
+<aside>
+
+  
+  <div class="s-section">
+    <div class="s-label">&#128205; Route Search</div>
+
+    <div class="ft-row">
+      <div class="ft-marker a">A</div>
+      <div class="ft-field">
+        <label>From
+          <span class="ft-tip">?
+            <span class="ft-tip-box">Type a place, sector, chowk, or landmark name — or enter coordinates like 28.459, 77.026.</span>
+          </span>
+        </label>
+        <input id="from-input" type="text" placeholder="Place name or lat, lng">
+        <div class="sr-drop" id="from-drop"></div>
+      </div>
+    </div>
+    <div style="padding-left:40px; margin:-2px 0 8px">
+      <button class="btn-secondary" style="font-size:10.5px; padding:5px 10px" onclick="useMyLocation()">&#128205; Use my current location</button>
+    </div>
+
+    <div class="connector-line"></div>
+
+    <div class="ft-row" style="margin-top:6px">
+      <div class="ft-marker b">B</div>
+      <div class="ft-field">
+        <label>To
+          <span class="ft-tip">?
+            <span class="ft-tip-box">Renamed places are recognized too — e.g. "HUDA City Centre" resolves to its current name automatically.</span>
+          </span>
+        </label>
+        <input id="to-input" type="text" placeholder="Place name or lat, lng">
+        <div class="sr-drop" id="to-drop"></div>
+      </div>
+    </div>
+
+    <div class="mode-row">
+      <button class="mode-btn active" data-mode="car" onclick="setTravelMode('car')"><span class="mi">&#128663;</span>Car</button>
+      <button class="mode-btn" data-mode="bike" onclick="setTravelMode('bike')"><span class="mi">&#127949;</span>Bike</button>
+      <button class="mode-btn" data-mode="train" onclick="setTravelMode('train')"><span class="mi">&#128646;</span>Train</button>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" onclick="submitRoute()">&#128652; Show Route</button>
+      <button class="btn-secondary" onclick="clearRoute()">&#10005; Clear</button>
+    </div>
+    <div id="route-result"></div>
+  </div>
+
+  
+  <div class="s-section">
+    <div class="s-label">&#128506; Map Layer</div>
+    <div class="layer-row">
+      <button class="layer-btn active" onclick="setLayer('street')">&#128506; Street</button>
+      <button class="layer-btn" onclick="setLayer('topo')">&#9968; Topo</button>
+    </div>
+    <div style="font-size:10.5px; color:var(--muted); margin-top:10px; line-height:1.6">
+      Topo mode mutes background map detail so route lines stand out clearly.
+    </div>
+    <div class="layer-row" style="margin-top:10px">
+      <button class="layer-btn" id="traffic-toggle-btn" onclick="toggleTraffic()" style="width:100%">&#128678; Live Traffic (TomTom)</button>
+    </div>
+    <div class="layer-row" style="margin-top:10px">
+      <button class="layer-btn" id="malls-toggle-btn" onclick="toggleLandmarks('mall')">&#127978; Malls</button>
+      <button class="layer-btn" id="hospitals-toggle-btn" onclick="toggleLandmarks('hospital')">&#127973; Hospitals</button>
+    </div>
+    <div style="font-size:10.5px; color:var(--muted); margin-top:8px; line-height:1.6">
+      Shows real Gurugram malls/hospitals with distance from your location.
+    </div>
+  </div>
+
+  
+  <div class="s-section" id="overview-section">
+    <div class="s-label">&#127961; City Status</div>
+    <button id="overview-btn" onclick="toggleOverview()">
+      <span class="ob-dot"></span> City Congestion Overview
+    </button>
+
+    <div id="overview-panel">
+      <div class="ov-head" id="overview-drag-handle">
+        <span>&#127961; Gurugram — Live Overview</span>
+      </div>
+      <div id="data-source-badge" style="padding:7px 14px; font-size:9.5px; font-weight:700; letter-spacing:.3px; display:flex; align-items:center; gap:6px;"></div>
+      <div id="road-snap-badge" style="margin:0 14px 8px; padding:7px 9px; border-radius:6px; font-size:11px; font-weight:700; text-align:left; display:none; align-items:center; gap:7px;"></div>
+      <div class="ov-stats">
+        <div class="ov-stat"><div class="v" id="s-total" style="color:var(--blue)">—</div><div class="l">Routes</div></div>
+        <div class="ov-stat"><div class="v" id="s-cong" style="color:var(--route-red)">—</div><div class="l">Congested</div></div>
+        <div class="ov-stat"><div class="v" id="s-clr" style="color:var(--route-green)">—</div><div class="l">Clear</div></div>
+      </div>
+      <div class="ov-bar-wrap">
+        <div class="ov-bar" id="ov-bar"></div>
+        <div class="ov-legend"><span>Congested</span><span>Moderate</span><span>Clear</span></div>
+      </div>
+      <div class="ov-list" id="ov-list"></div>
+    </div>
+  </div>
+
+</aside>
+
+<div id="map">
+
+  
+  <div id="location-status"></div>
+
+  
+  <div id="nav-hud">
+    <div class="nav-top">
+      <div class="nav-icon" id="nav-mode-icon">&#128663;</div>
+      <div class="nav-main">
+        <div class="nav-eta" id="nav-eta">—</div>
+        <div class="nav-sub" id="nav-sub">—</div>
+      </div>
+      <button class="nav-end" onclick="endNavigation()">End</button>
+    </div>
+    <div class="nav-progress-wrap">
+      <div class="nav-progress-bar"><div class="nav-progress-fill" id="nav-progress-fill" style="width:0%"></div></div>
+      <div class="nav-dest">
+        <span id="nav-from-label">A</span>
+        <span id="nav-to-label">B</span>
+      </div>
+    </div>
+  </div>
+
+  
+  <div class="fp" id="measure-panel">
+    <div class="fp-header" onclick="toggleMeasurePanel()">
+      <span class="fp-title">&#128207; Measurement Tool</span>
+      <span class="fp-chevron" id="mc">&#9660;</span>
+    </div>
+    <div class="fp-body" id="measure-body" style="display:none">
+      <div class="m-btns">
+        <button class="m-btn" id="btn-measure" onclick="toggleMeasure()">&#128207; Measure</button>
+        <button class="m-btn del" onclick="clearAllDrawings()">&#128465; Clear</button>
+      </div>
+      <div id="m-out">Click <b>Measure</b> then drag on the map</div>
+      <div id="m-hint">Click a start point, drag to destination &bull; Press <b>Esc</b> to cancel</div>
+    </div>
+  </div>
+
+  
+  <div id="right-stack">
+    <div class="fp" id="legend-panel">
+      <div class="fp-header" onclick="toggleLegend()">
+        <span class="fp-title">&#128202; Traffic Legend</span>
+        <span class="fp-chevron open" id="lc">&#9660;</span>
+      </div>
+      <div class="fp-body" id="legend-body">
+        <div class="leg-row"><div class="leg-dot" style="background:var(--route-red)"></div>High Congestion Node</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--route-orange)"></div>Moderate Node</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--route-green)"></div>Free Flow Node</div>
+        <div class="leg-sep"></div>
+        <div class="leg-row"><div class="leg-line" style="background:var(--route-red)"></div>Heavy Congestion (&gt;15 min)</div>
+        <div class="leg-row"><div class="leg-line" style="background:var(--route-orange)"></div>Moderate (5–15 min)</div>
+        <div class="leg-row"><div class="leg-line" style="background:var(--route-green)"></div>Clear / Free Flow</div>
+        <div class="leg-sep"></div>
+        <div class="leg-row"><div class="leg-dot" style="background:#1a4f96;border-color:#fff"></div>Your Location</div>
+      </div>
+    </div>
+
+    
+    <div class="fp" id="trip-panel">
+      <div class="tp-route" id="trip-panel-header" onclick="toggleTripPanel()" style="cursor:pointer">
+        <span>&#128205;</span>
+        <span id="tp-from">A</span>
+        <span class="muted">&#10230;</span>
+        <span id="tp-to">B</span>
+        <span class="tp-dist-badge" id="tp-dist">—</span>
+        <span class="fp-chevron" id="tpc" style="margin-left:4px">&#9660;</span>
+      </div>
+      <div class="tp-body" id="trip-body" style="display:none">
+        <div class="tp-modes">
+          <div class="tp-mode sel" id="tpm-car" onclick="selectTripMode('car')">
+            <div class="mi">&#128663;</div>
+            <div class="tp-info">
+              <div class="mt" id="tpm-car-time">—</div>
+              <div class="ml">Car</div>
+            </div>
+            <span class="tp-best" id="tpm-car-best" style="display:none">FASTEST</span>
+          </div>
+          <div class="tp-mode" id="tpm-bike" onclick="selectTripMode('bike')">
+            <div class="mi">&#127949;</div>
+            <div class="tp-info">
+              <div class="mt" id="tpm-bike-time">—</div>
+              <div class="ml">Bike</div>
+            </div>
+            <span class="tp-best" id="tpm-bike-best" style="display:none">FASTEST</span>
+          </div>
+          <div class="tp-mode" id="tpm-train" onclick="selectTripMode('train')">
+            <div class="mi">&#128646;</div>
+            <div class="tp-info">
+              <div class="mt" id="tpm-train-time">—</div>
+              <div class="ml">Train</div>
+            </div>
+            <span class="tp-best" id="tpm-train-best" style="display:none">FASTEST</span>
+          </div>
+        </div>
+        <button class="tp-go-btn" onclick="startNavigation()">&#128652; Start Navigation</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <div class="fp" id="route-info">
+    <div style="padding:12px 14px">
+      <div id="ri-title">Route Info</div>
+      <div class="ri-row"><span class="ri-lbl">Distance</span><span class="ri-val" id="ri-dist">—</span></div>
+      <div class="ri-row"><span class="ri-lbl">Normal Time</span><span class="ri-val" id="ri-norm">—</span></div>
+      <div class="ri-row"><span class="ri-lbl">Current Time</span><span class="ri-val" id="ri-curr">—</span></div>
+      <div class="ri-row"><span class="ri-lbl">Delay</span><span class="ri-val" id="ri-delay">—</span></div>
+      <div class="ri-row"><span class="ri-lbl">Status</span><span class="ri-val" id="ri-status">—</span></div>
+      <div class="ri-row" id="ri-reason-row" style="display:none"><span class="ri-lbl">Reason</span><span class="ri-val" id="ri-reason" style="color:var(--red)">—</span></div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+
+const map = L.map('map', { center: [28.4595, 77.0266], zoom: 13, zoomControl: true });
+
+let myLocationMarker = null;
+let myLocationLatLng = null;
+
+let myLocationAccuracyCircle = null;
+
+function placeMyLocationMarker(lat, lng, accuracy) {
+  myLocationLatLng = L.latLng(lat, lng);
+  if (myLocationMarker) map.removeLayer(myLocationMarker);
+  if (myLocationAccuracyCircle) map.removeLayer(myLocationAccuracyCircle);
+
+  const icon = L.divIcon({
+    html: '<div class="me-marker"><div class="pulse"></div><div class="dot"></div></div>',
+    className: '', iconSize: [22,22], iconAnchor: [11,11]
+  });
+  myLocationMarker = L.marker(myLocationLatLng, { icon, zIndexOffset: 1000 }).addTo(map);
+  myLocationMarker.bindPopup('<b>You are here</b>' + (accuracy ? `<br><span style="color:var(--muted);font-size:10.5px">±${Math.round(accuracy)} m accuracy</span>` : ''));
+
+  
+  if (accuracy && accuracy < 2000) {
+    myLocationAccuracyCircle = L.circle(myLocationLatLng, {
+      radius: accuracy, color: '#1a4f96', weight: 1, fillColor: '#1a4f96', fillOpacity: 0.08, interactive: false
+    }).addTo(map);
+  }
+}
+
+function locateUser(onSuccess, onError) {
+  if (!navigator.geolocation) {
+    if (onError) onError('Geolocation is not supported by this browser.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      placeMyLocationMarker(latitude, longitude, accuracy);
+      if (onSuccess) onSuccess(L.latLng(latitude, longitude), accuracy);
+    },
+    err => {
+      let msg = 'Could not get your location.';
+      if (err.code === 1) msg = 'Location permission denied. Enable location access in your browser to see yourself on the map.';
+      else if (err.code === 2) msg = 'Location unavailable right now. Try again in a moment, ideally outdoors or near a window for a GPS fix.';
+      else if (err.code === 3) msg = 'Location request timed out. Try again.';
+      if (onError) onError(msg);
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
+function startLiveTracking() {
+  if (!navigator.geolocation || !navigator.geolocation.watchPosition) return;
+  navigator.geolocation.watchPosition(
+    pos => placeMyLocationMarker(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+    () => {},
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+  );
+}
+
+function useMyLocation() {
+  const rr = document.getElementById('route-result');
+  rr.style.display = 'block';
+  rr.innerHTML = '<span style="color:var(--blue)">📍 Locating you precisely…</span>';
+  locateUser(
+    (ll, accuracy) => {
+      fromLatLng = ll;
+      document.getElementById('from-input').value = 'My Current Location';
+      document.getElementById('from-input').dataset.name = 'My Current Location';
+      setPreviewMarker('A', ll, 'My Current Location');
+      if (accuracy && accuracy > 100) {
+        rr.style.display = 'block';
+        rr.innerHTML = `<span style="color:var(--orange)">⚠ GPS accuracy is low (±${Math.round(accuracy)} m) — for best results, try outdoors or enable device GPS.</span>`;
+      } else {
+        rr.style.display = 'none';
+      }
+      map.setView(ll, 16);
+    },
+    msg => { rr.innerHTML = `<span style="color:var(--red)">⚠ ${msg}</span>`; }
+  );
+}
+
+
+function showLocationStatus(type, text) {
+  const el = document.getElementById('location-status');
+  el.style.display = 'flex';
+  if (type === 'loading') {
+    el.innerHTML = `<div class="ls-spin"></div><span>${text}</span>`;
+  } else if (type === 'success') {
+    el.innerHTML = `<div class="ls-dot" style="background:var(--route-green)"></div><span>${text}</span>`;
+    setTimeout(() => { el.style.display = 'none'; }, 3000);
+  } else {
+    el.innerHTML = `<div class="ls-dot" style="background:var(--route-orange)"></div><span>${text}</span>`;
+    setTimeout(() => { el.style.display = 'none'; }, 6000);
+  }
+}
+
+showLocationStatus('loading', 'Finding your location…');
+locateUser(
+  ll => {
+    if (isInGurugram(ll)) { map.setView(ll, 14); showLocationStatus('success', 'Location found'); }
+    else { showLocationStatus('warning', 'Location found, but outside Gurugram'); }
+    startLiveTracking();
+  },
+  msg => { showLocationStatus('warning', msg); }
+);
+
+const layers = {
+  street: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }),
+  topo:   L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',   { maxZoom: 17 })
+};
+layers.street.addTo(map);
+let activeLayerKey = 'street';
+
+function setLayer(key) {
+  map.removeLayer(layers[activeLayerKey]);
+  layers[key].addTo(map);
+  activeLayerKey = key;
+  document.getElementById('map').classList.toggle('topo-mode', key === 'topo');
+  document.querySelectorAll('.layer-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['street','topo'][i] === key);
+  });
+}
+
+// ===== Live traffic overlay: TomTom Traffic API (free, no credit card required) =====
+// Reuses the TOMTOM_API_KEY already configured below (also used for route congestion
+// coloring) — this just adds a full color-coded traffic layer on the map itself.
+let trafficLayer = null;
+let trafficOn = false;
+
+function toggleTraffic() {
+  if (!TOMTOM_API_KEY) {
+    alert('Add a free TomTom API key (TOMTOM_API_KEY further down the script) to enable live traffic.');
+    return;
+  }
+  trafficOn = !trafficOn;
+  if (trafficOn) {
+    trafficLayer = L.tileLayer(
+      `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TOMTOM_API_KEY}&thickness=10`,
+      { maxZoom: 22, opacity: 0.85 }
+    ).addTo(map);
+  } else if (trafficLayer) {
+    map.removeLayer(trafficLayer);
+    trafficLayer = null;
+  }
+  const btn = document.getElementById('traffic-toggle-btn');
+  if (btn) btn.classList.toggle('active', trafficOn);
+}
+
+// Routes now live in the backend database (server/db.js) and are managed
+// from the Admin Panel (admin.html) instead of being hardcoded here.
+const API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+  ? 'http://localhost:4000/api'
+  : `${location.origin}/api`;
+
+let ROUTES = [];
+
+async function loadRoutesFromServer() {
+  try {
+    const res = await fetch(`${API_BASE}/routes`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    ROUTES = data.map(r => ({
+      id: r.id,
+      name: r.name,
+      distKm: r.distKm,
+      normalMin: r.normalMin,
+      nodes: r.via ? [r.via] : [],
+      via: r.via || null,
+      // Two-point line; fetchRoadGeometry()/arcgisRoute() below snaps this to the real road network.
+      coords: r.coords,
+      statusOverride: r.statusOverride || null,
+      currentMinOverride: r.currentMinOverride != null ? r.currentMinOverride : null,
+      incidentReason: r.incidentReason || null,
+    }));
+  } catch (err) {
+    console.error('Could not load routes from backend:', err.message, '— is the server running? (npm start in /server)');
+    ROUTES = [];
+  }
+}
+
+let routeState = {};
+let polylineLayers = {};
+let nodeMarkers = [];
+let permanentMarkers = [];
+
+// ===== Malls & Hospitals (landmarks) layer =====
+let LANDMARKS = { mall: [], hospital: [] };
+let landmarkMarkers = { mall: [], hospital: [] };
+let landmarksLoaded = { mall: false, hospital: false };
+let landmarksOn = { mall: false, hospital: false };
+
+// Haversine great-circle distance in km — gives an accurate straight-line
+// distance between any two lat/lng points, used for the "X km away" labels
+// on malls/hospitals since we don't need full road-routing for that context.
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function currentReferencePoint() {
+  // Prefer the user's live location if we have it; otherwise fall back to
+  // whatever's currently centered on the map so distances are still useful.
+  if (typeof myLocationLatLng !== 'undefined' && myLocationLatLng) return myLocationLatLng;
+  const c = map.getCenter();
+  return { lat: c.lat, lng: c.lng };
+}
+
+const LANDMARK_ICON = {
+  mall: L.divIcon({ className: '', html: '<div style="background:#fff;border:2px solid #7c3aed;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.35)">&#127978;</div>', iconSize:[30,30], iconAnchor:[15,15] }),
+  hospital: L.divIcon({ className: '', html: '<div style="background:#fff;border:2px solid #dc2626;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.35)">&#127973;</div>', iconSize:[30,30], iconAnchor:[15,15] }),
+};
+
+async function loadLandmarks(type) {
+  if (landmarksLoaded[type]) return;
+  try {
+    const res = await fetch(`${API_BASE}/landmarks?type=${type}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    LANDMARKS[type] = await res.json();
+    landmarksLoaded[type] = true;
+  } catch (err) {
+    console.error(`Could not load ${type} landmarks:`, err.message);
+    LANDMARKS[type] = [];
+  }
+}
+
+function renderLandmarkMarkers(type) {
+  landmarkMarkers[type].forEach(m => map.removeLayer(m));
+  landmarkMarkers[type] = [];
+  const ref = currentReferencePoint();
+  LANDMARKS[type].forEach(l => {
+    const distKm = haversineKm(ref.lat, ref.lng, l.lat, l.lng);
+    const marker = L.marker([l.lat, l.lng], { icon: LANDMARK_ICON[type] }).addTo(map);
+    marker.bindPopup(`
+      <div style="font-size:12.5px; min-width:170px">
+        <div style="font-weight:800; margin-bottom:3px">${type === 'mall' ? '🏬' : '🏥'} ${l.name}</div>
+        <div style="color:#607080; margin-bottom:5px">${l.address || ''}</div>
+        <div style="font-weight:700; color:${type === 'mall' ? '#7c3aed' : '#dc2626'}">${distKm.toFixed(1)} km away</div>
+      </div>`);
+    landmarkMarkers[type].push(marker);
+  });
+}
+
+async function toggleLandmarks(type) {
+  landmarksOn[type] = !landmarksOn[type];
+  const btn = document.getElementById(type === 'mall' ? 'malls-toggle-btn' : 'hospitals-toggle-btn');
+  if (landmarksOn[type]) {
+    btn.classList.add('active');
+    await loadLandmarks(type);
+    renderLandmarkMarkers(type);
+  } else {
+    btn.classList.remove('active');
+    landmarkMarkers[type].forEach(m => map.removeLayer(m));
+    landmarkMarkers[type] = [];
+  }
+}
+
+
+
+const TOMTOM_API_KEY = 'PXGxgu3gIGdCJm3MwH6shCMs1thPqLMw'; 
+const TOMTOM_POLL_MINUTES = 5; 
+
+const randomCongestion = () => { const r=Math.random(); return r<.35?'congested':r<.65?'moderate':'clear'; };
+const delayForStatus  = (s,n) => s==='congested'?n+Math.round(15+Math.random()*20):s==='moderate'?n+Math.round(5+Math.random()*9):n+Math.round(Math.random()*2);
+const colorForStatus  = s => s==='congested'?'var(--route-red)':s==='moderate'?'var(--route-orange)':'var(--route-green)';
+
+// ===== "Sudden breakout" reason simulation =====
+// When a route isn't admin-pinned, congestion still needs a plausible cause
+// to show a citizen — real jams are rarely unexplained. This mirrors the
+// reference list served at /api/incident-reasons.
+const INCIDENT_REASONS = [
+  'Accident', 'Waterlogging / Flooding', 'VIP Movement', 'Road Construction',
+  'Vehicle Breakdown', 'Protest / Dharna', 'Festival / Event Crowd',
+  'Tree Fall', 'Pipeline / Sewer Work', 'Signal Malfunction',
+];
+function pickIncidentReason(status) {
+  // Congested routes almost always have a named cause; moderate ones
+  // sometimes do; clear routes never show one.
+  if (status === 'congested' && Math.random() < 0.75) {
+    return INCIDENT_REASONS[Math.floor(Math.random() * INCIDENT_REASONS.length)];
+  }
+  if (status === 'moderate' && Math.random() < 0.3) {
+    return INCIDENT_REASONS[Math.floor(Math.random() * INCIDENT_REASONS.length)];
+  }
+  return null;
+}
+
+// ===== Segment-level congestion coloring =====
+// Real traffic maps never paint an entire road one flat color end to end —
+// a "moderate" route is mostly light with a congested pinch point or two near
+// a junction; a "congested" route usually has a few genuinely clear stretches
+// too. This splits a route's line into a handful of contiguous stretches and
+// assigns each its own red/orange/green color so the route reads the way an
+// actual live-traffic map does, instead of one uniform stripe painted over
+// the whole path regardless of length.
+
+// The mix of segment-level statuses an overall route status should be built
+// from. Weighted so the overall status is always the dominant color, with
+// realistic amounts of the other two mixed in.
+const CONGESTION_SEGMENT_MIX = {
+  congested: { congested: 0.55, moderate: 0.30, clear: 0.15 },
+  moderate:  { congested: 0.22, moderate: 0.50, clear: 0.28 },
+  clear:     { congested: 0.06, moderate: 0.22, clear: 0.72 }
+};
+
+function pickWeightedStatus(mix) {
+  const r = Math.random();
+  let acc = 0;
+  for (const status of ['congested', 'moderate', 'clear']) {
+    acc += mix[status];
+    if (r <= acc) return status;
+  }
+  return 'clear';
+}
+
+// Builds one status per segment, biased to stay contiguous (a congested
+// stretch tends to run for a few segments in a row, not flicker segment to
+// segment like static) and guaranteed to actually contain the route's overall
+// status at least once — otherwise a short route with only 4-5 segments can
+// randomly roll "all clear" even though it's marked congested, which is
+// exactly why red/orange sometimes never showed up on screen before.
+function buildSegmentStatuses(numSegments, overallStatus) {
+  const mix = CONGESTION_SEGMENT_MIX[overallStatus] || CONGESTION_SEGMENT_MIX.clear;
+  const statuses = [];
+  let prev = null;
+  for (let i = 0; i < numSegments; i++) {
+    // 60% chance to repeat the previous segment's status, keeping stretches
+    // of the same color contiguous instead of noisy alternating segments.
+    const status = (prev && Math.random() < 0.6) ? prev : pickWeightedStatus(mix);
+    statuses.push(status);
+    prev = status;
+  }
+  if (overallStatus !== 'clear' && !statuses.includes(overallStatus)) {
+    statuses[Math.floor(statuses.length / 2)] = overallStatus;
+  }
+  // Congested and moderate routes should always show at least a touch of
+  // relief somewhere — an unbroken red line end-to-end reads as fake.
+  if (overallStatus === 'congested' && !statuses.includes('clear') && statuses.length > 3) {
+    statuses[statuses.length - 1] = 'clear';
+  }
+  return statuses;
+}
+
+// Slices a coordinate path into `numSegments` contiguous, slightly-overlapping
+// chunks (each chunk shares its boundary point with the next) so the colored
+// segments join up into one continuous line with no visible gaps.
+function sliceCoordsIntoSegments(coords, numSegments) {
+  const n = coords.length;
+  numSegments = Math.max(1, Math.min(numSegments, n - 1));
+  const step = (n - 1) / numSegments;
+  const chunks = [];
+  for (let i = 0; i < numSegments; i++) {
+    const startIdx = Math.floor(i * step);
+    const endIdx = i === numSegments - 1 ? n - 1 : Math.floor((i + 1) * step);
+    if (endIdx > startIdx) chunks.push(coords.slice(startIdx, endIdx + 1));
+  }
+  return chunks.length ? chunks : [coords];
+}
+
+// Draws a route as a sequence of congestion-colored segments instead of one
+// flat-colored line. Returns the Leaflet layers (white outline + colored
+// segments) so callers can add/remove/style them together. `weight` is the
+// colored line thickness; `outlineWeight` the white halo beneath it.
+function buildSegmentedRouteLayers(coords, overallStatus, { weight = 6, outlineWeight = 9 } = {}) {
+  const outline = L.polyline(coords, { color:'#ffffff', weight: outlineWeight, opacity: 0.9, lineCap:'round', lineJoin:'round' });
+
+  // Roughly one segment per 6-7 path points, clamped to a sensible range —
+  // enough to show real variation on a long route without turning a short
+  // one into unreadable confetti.
+  const numSegments = Math.max(4, Math.min(16, Math.round(coords.length / 6)));
+  const segStatuses = buildSegmentStatuses(numSegments, overallStatus);
+  const segChunks = sliceCoordsIntoSegments(coords, segStatuses.length);
+
+  const segLines = segChunks.map((chunk, i) => L.polyline(chunk, {
+    color: colorForStatus(segStatuses[i]), weight, opacity: 1, lineCap:'round', lineJoin:'round'
+  }));
+
+  return { outline, segLines, segStatuses };
+}
+
+
+function routeMidpoint(r) {
+  const mid = r.coords[Math.floor(r.coords.length / 2)];
+  return { lat: mid[0], lng: mid[1] };
+}
+
+
+function fetchTomTomFlow(lat, lng) {
+  const url = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=${lat},${lng}&key=${TOMTOM_API_KEY}`;
+  return fetch(url)
+    .then(r => { if (!r.ok) throw new Error('TomTom HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      const fd = data.flowSegmentData;
+      if (!fd || !fd.freeFlowSpeed) return null;
+      const ratio = fd.currentSpeed / fd.freeFlowSpeed; 
+      const status = ratio < 0.5 ? 'congested' : ratio < 0.8 ? 'moderate' : 'clear';
+      return { status, currentSpeed: fd.currentSpeed, freeFlowSpeed: fd.freeFlowSpeed, ratio };
+    })
+    .catch(err => { console.warn('TomTom flow fetch failed:', err.message); return null; });
+}
+
+
+async function refreshRouteCongestion(routesToUpdate) {
+  const useTomTom = !!TOMTOM_API_KEY;
+  // Routes with an admin-pinned status (set from the Admin Panel) skip auto/live updates entirely.
+  const autoRoutes = routesToUpdate.filter(r => !r.statusOverride);
+  await Promise.all(autoRoutes.map(async r => {
+    let status;
+    // TomTom's single-point flow reading is the primary live signal; fall back
+    // to the random simulation if no key is configured or the call fails.
+    if (useTomTom) {
+      const { lat, lng } = routeMidpoint(r);
+      const flow = await fetchTomTomFlow(lat, lng);
+      status = flow ? flow.status : randomCongestion();
+    } else {
+      status = randomCongestion();
+    }
+    routeState[r.id] = { status, currentMin: delayForStatus(status, r.normalMin), reason: pickIncidentReason(status) };
+  }));
+  routesToUpdate.filter(r => r.statusOverride).forEach(r => {
+    routeState[r.id] = {
+      status: r.statusOverride,
+      currentMin: r.currentMinOverride != null ? r.currentMinOverride : delayForStatus(r.statusOverride, r.normalMin),
+      reason: r.incidentReason || null,
+    };
+  });
+}
+
+function initRouteState() {
+  ROUTES.forEach(r => {
+    if (r.statusOverride) {
+      routeState[r.id] = {
+        status: r.statusOverride,
+        currentMin: r.currentMinOverride != null ? r.currentMinOverride : delayForStatus(r.statusOverride, r.normalMin),
+        reason: r.incidentReason || null,
+      };
+    } else {
+      const status = randomCongestion();
+      routeState[r.id] = { status, currentMin: delayForStatus(status, r.normalMin), reason: pickIncidentReason(status) };
+    }
+  });
+  
+  refreshRouteCongestion(ROUTES).then(() => { if (overviewOpen) { buildOverview(); drawRoutes(); } });
+}
+
+function liveUpdate() {
+  // Pick up any admin edits (new/edited/deleted routes, new overrides) on every poll.
+  loadRoutesFromServer().then(() => {
+    refreshRouteCongestion(ROUTES).then(() => {
+      drawRoutes();
+      if (overviewOpen) buildOverview();
+    });
+  });
+}
+
+let routingControl = null;
+
+let currentTripDistKm = 0;
+let currentTripDurMin = { car: 0, bike: 0, train: 0 };
+let selectedTravelMode = 'car';
+let currentRouteCoords = null;
+let currentRouteFromName = '', currentRouteToName = '';
+let navActive = false;
+let navWatchId = null;
+
+function setActiveTravelMode(mode) {
+  selectedTravelMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  ['car','bike','train'].forEach(m => {
+    const el = document.getElementById('tpm-'+m);
+    if (el) el.classList.toggle('sel', m === mode);
+  });
+}
+
+function setTravelMode(mode) {
+  setActiveTravelMode(mode);
+}
+
+function drawArcGISRoute(fromLatLng, toLatLng, fromName, toName, viaLatLngParam, viaName) {
+  
+  if (routingControl) {
+    routingControl.forEach(l => map.removeLayer(l));
+    routingControl = null;
+  }
+  map.eachLayer(l => { if (l instanceof L.Marker && !nodeMarkers.includes(l) && !permanentMarkers.includes(l)) map.removeLayer(l); });
+  previewMarkerA = null;
+  previewMarkerB = null;
+
+  const rr = document.getElementById('route-result');
+  rr.style.display = 'block';
+  rr.innerHTML = '<span style="color:var(--blue)">Calculating optimised route…</span>';
+  document.getElementById('trip-panel').style.display = 'none';
+
+  arcgisRoute(fromLatLng, toLatLng, viaLatLngParam)
+    .then(async result => {
+      if (!result || !result.coords.length) {
+        rr.innerHTML = '⚠ Route not found. Try a different location.';
+        return;
+      }
+
+      // Cap how many distinct routes we ever show/offer — beyond ~4, more
+      // options just clutter the map and the switch list without adding
+      // anything a driver would actually use.
+      const candidates = result.all.slice(0, 4);
+
+      const statusFor = async routeObj => {
+        const mid = routeObj.coords[Math.floor(routeObj.coords.length / 2)];
+        if (TOMTOM_API_KEY) {
+          const flow = await fetchTomTomFlow(mid[0], mid[1]);
+          return flow ? flow.status : randomCongestion();
+        }
+        return randomCongestion();
+      };
+
+      const byDist = [...candidates].sort((a, b) => a.distKm - b.distKm);
+      const byDur  = [...candidates].sort((a, b) => a.durMin - b.durMin);
+
+      const routes = [];
+      for (const r of candidates) {
+        const status = await statusFor(r);
+        let tag;
+        if (r.label === 'corridor-fix') tag = 'Recommended';
+        else if (r === byDist[0] && r === byDur[0]) tag = 'Best';
+        else if (r === byDist[0]) tag = 'Most direct';
+        else if (r === byDur[0]) tag = 'Fastest';
+        else tag = 'Alternative';
+        routes.push({ route: r, status, tag });
+      }
+
+      currentRouteChoices = {
+        fromLatLng, toLatLng, fromName, toName,
+        viaLatLng: viaLatLngParam || null, viaName: viaName || null,
+        routes
+      };
+
+      // Default pick: trust a verified corridor fix first; otherwise prefer
+      // the most direct route unless the fastest option saves a meaningful
+      // amount of time (>15%) — a barely-faster but visibly winding path is
+      // usually not what someone wants to see by default.
+      let defaultIndex = routes.findIndex(r => r.route.label === 'corridor-fix');
+      if (defaultIndex === -1) {
+        const mostDirectIdx = routes.findIndex(r => r.route === byDist[0]);
+        const fastestIdx    = routes.findIndex(r => r.route === byDur[0]);
+        if (mostDirectIdx === fastestIdx || routes.length === 1) {
+          defaultIndex = fastestIdx;
+        } else {
+          const timeSaved = routes[mostDirectIdx].route.durMin - routes[fastestIdx].route.durMin;
+          const percentSaved = timeSaved / routes[mostDirectIdx].route.durMin;
+          defaultIndex = percentSaved > 0.15 ? fastestIdx : mostDirectIdx;
+        }
+      }
+
+      renderChosenRoute(defaultIndex);
+    })
+    .catch(() => { rr.innerHTML = '⚠ Could not reach ArcGIS routing service.'; });
+}
+
+let currentRouteChoices = null;
+let activeRouteIndex = 0;
+
+function renderChosenRoute(index) {
+  if (!currentRouteChoices || !currentRouteChoices.routes.length) return;
+  activeRouteIndex = Math.max(0, Math.min(index, currentRouteChoices.routes.length - 1));
+
+  const { fromLatLng, toLatLng, fromName, toName, viaLatLng: viaLL, viaName, routes } = currentRouteChoices;
+  const chosen = routes[activeRouteIndex];
+  const { coords, distKm, durMin, source } = chosen.route;
+  const status = chosen.status;
+
+  routingControl && routingControl.forEach(l => map.removeLayer(l));
+  const layers = [];
+
+  const routeColor = { congested: 'var(--route-red)', moderate: 'var(--route-orange)', clear: 'var(--route-green)' };
+  const clr = routeColor[status];
+
+  // Every OTHER option is drawn as a faint dashed line — and each one is
+  // clickable, so tapping any line on the map switches to that route directly.
+  routes.forEach((r, i) => {
+    if (i === activeRouteIndex) return;
+    const altLine = L.polyline(r.route.coords, {
+      color: routeColor[r.status], weight: 5, opacity: 0.55, dashArray: '2,9', lineCap: 'round'
+    }).addTo(map);
+    altLine.bindTooltip(
+      `${r.tag} — ${r.route.distKm} km, ${r.route.durMin} min (${r.status}) — click to switch`,
+      { sticky: true }
+    );
+    altLine.on('click', () => renderChosenRoute(i));
+    altLine.on('mouseover', () => altLine.setStyle({ weight: 7, opacity: 0.85 }));
+    altLine.on('mouseout',  () => altLine.setStyle({ weight: 5, opacity: 0.55 }));
+    layers.push(altLine);
+  });
+
+  // Main route: drawn as a sequence of red/orange/green segments that reflect
+  // where congestion actually varies along the path, instead of one flat
+  // color painted over the whole line — with a shared white outline beneath
+  // and an animated direction dash on top, same as before.
+  const { outline, segLines } = buildSegmentedRouteLayers(coords, status, { weight: 6, outlineWeight: 9 });
+  outline.addTo(map);
+  segLines.forEach(l => l.addTo(map));
+  layers.push(outline, ...segLines);
+
+  const statusLabel = status === 'congested' ? 'Heavy congestion' : status === 'moderate' ? 'Moderate traffic' : 'Clear / free flow';
+
+  // An invisible, wide "hit line" spans the whole route so click/hover/tooltip
+  // behavior is consistent no matter which colored segment the cursor is
+  // actually over — the segments themselves stay purely visual.
+  const hitLine = L.polyline(coords, { color: '#000000', weight: 18, opacity: 0.001, lineCap: 'round' }).addTo(map);
+  // Tapping/clicking anywhere on the route line pops up its info right at that
+  // point on the map — no need to scroll back to the sidebar to see it.
+  hitLine.on('click', (e) => {
+    L.popup({ closeButton: true })
+      .setLatLng(e.latlng)
+      .setContent(`<b>${fromName} → ${toName}</b><br>${distKm} km · ${durMin} min<br><span style="color:${clr}">${statusLabel}</span><br><span style="color:#888;font-size:11px">Source: ${source}</span>`)
+      .openOn(map);
+  });
+  hitLine.on('mouseover', () => segLines.forEach(l => l.setStyle({ weight: 8 })));
+  hitLine.on('mouseout',  () => segLines.forEach(l => l.setStyle({ weight: 6 })));
+  layers.push(hitLine);
+
+  // Thin animated dash flowing start->end on top of everything, to read as a
+  // live moving road rather than a static painted stripe.
+  const flow = L.polyline(coords, { color:'#ffffff', weight:2, opacity:0.75, className:'route-flow-dash', interactive:false }).addTo(map);
+  layers.push(flow);
+
+  const mA = L.marker(fromLatLng, { icon: makePinIcon('A', '#2563eb') }).addTo(map);
+  const mB = L.marker(toLatLng,   { icon: makePinIcon('B', '#dc2626') }).addTo(map);
+  mA.bindPopup(`<b>From:</b> ${fromName}`);
+  mB.bindPopup(`<b>To:</b> ${toName}`);
+  layers.push(mA, mB);
+
+  if (viaLL) {
+    const mV = L.marker(viaLL, { icon: makePinIcon('V', '#d97706') }).addTo(map);
+    mV.bindPopup(`<b>Via:</b> ${viaName}`);
+    layers.push(mV);
+  }
+
+  routingControl = layers;
+  currentRouteCoords = coords;
+  currentRouteFromName = fromName;
+  currentRouteToName = toName;
+  const allCoords = routes.flatMap(r => r.route.coords);
+  map.fitBounds(L.polyline(allCoords).getBounds(), { padding: [60, 60] });
+
+  const carMin   = delayForStatus(status, durMin);
+  const bikeMin  = Math.round(carMin * 1.55) + (status === 'congested' ? -4 : 0);
+  const trainMin = Math.max(8, Math.round(durMin * 0.95) + 6);
+
+  const rr = document.getElementById('route-result');
+  const viaLabel = viaName ? ` via <b style="color:#d97706">${viaName}</b>` : '';
+  const sourceLabel = { OSRM: 'OSRM', ORS: 'OpenRouteService' }[source] || source;
+  rr.innerHTML = `<b style="color:#2563eb">A</b> ${fromName} → <b style="color:#dc2626">B</b> ${toName}${viaLabel} <span style="color:var(--muted);font-size:10px">(${chosen.tag}, ${sourceLabel})</span>`;
+
+  // Route-switch list: every candidate, clickable, highlighting the active one.
+  // This is the sidebar equivalent of clicking a line on the map — same
+  // selection, two ways to reach it.
+  if (routes.length > 1) {
+    const statusClr = s => s==='congested' ? 'var(--red)' : s==='moderate' ? 'var(--orange)' : 'var(--green)';
+    rr.innerHTML += `<div style="margin-top:8px;font-size:11px;line-height:1.5">
+      <b style="color:var(--muted);font-size:10px;letter-spacing:.4px;text-transform:uppercase">Route options — click to switch</b>
+      <div style="margin-top:4px;display:flex;flex-direction:column;gap:4px">
+        ${routes.map((r, i) => `
+          <a href="#" onclick="renderChosenRoute(${i});return false;" style="
+            display:flex;justify-content:space-between;align-items:center;gap:8px;
+            padding:6px 8px;border-radius:6px;text-decoration:none;
+            background:${i === activeRouteIndex ? 'rgba(37,99,235,0.1)' : 'transparent'};
+            border:1px solid ${i === activeRouteIndex ? 'var(--blue)' : 'transparent'};
+          ">
+            <span style="color:${i === activeRouteIndex ? 'var(--blue)' : '#333'};font-weight:${i === activeRouteIndex ? '700' : '500'}">${r.tag}</span>
+            <span style="color:${statusClr(r.status)};white-space:nowrap">${r.route.distKm} km · ${r.route.durMin} min</span>
+          </a>
+        `).join('')}
+      </div>
+    </div>`;
+  } else if (viaName) {
+    const statusClr = s => s==='congested' ? 'var(--red)' : s==='moderate' ? 'var(--orange)' : 'var(--green)';
+    rr.innerHTML += `<div style="margin-top:6px;font-size:11px;line-height:1.5">
+      <b style="color:${statusClr(status)}">Route via ${viaName}:</b> ${distKm} km · ${durMin} min · ${status}
+    </div>`;
+  }
+
+  // If this route is a lot longer than a straight line between A and B, say so —
+  // otherwise a winding path just looks like a bug when it's really the road layout
+  // (or a gap in the underlying map data) forcing the detour.
+  if (chosen.route.detourRatio && chosen.route.detourRatio > 1.4) {
+    rr.innerHTML += `<div style="margin-top:6px;font-size:10.5px;color:var(--muted);line-height:1.4">
+      ⓘ This route is ~${chosen.route.detourRatio}× the straight-line distance between the two points.
+      That usually means the road network genuinely doesn't offer a more direct drivable path here
+      (one-ways, missing connectors, or a road not yet mapped) — not an app error.
+    </div>`;
+  }
+
+  currentTripDistKm = distKm;
+  currentTripDurMin = { car: carMin, bike: Math.max(1,bikeMin), train: trainMin };
+
+  document.getElementById('tp-from').textContent = fromName;
+  document.getElementById('tp-to').textContent   = toName;
+  document.getElementById('tp-dist').textContent = distKm + ' km';
+  document.getElementById('tpm-car-time').textContent   = carMin + ' min';
+  document.getElementById('tpm-bike-time').textContent  = Math.max(1,bikeMin) + ' min';
+  document.getElementById('tpm-train-time').textContent = trainMin + ' min';
+  document.getElementById('tpm-car-time').style.color = status==='congested' ? 'var(--route-red)' : status==='moderate' ? 'var(--route-orange)' : 'var(--route-green)';
+
+  const fastest2 = Object.entries(currentTripDurMin).sort((a,b)=>a[1]-b[1])[0][0];
+  ['car','bike','train'].forEach(m => {
+    document.getElementById('tpm-'+m+'-best').style.display = (m===fastest2) ? 'inline-block' : 'none';
+  });
+
+  selectTripMode(selectedTravelMode);
+  document.getElementById('trip-panel').style.display = 'block';
+  toggleTripPanel(false);
+}
+
+function selectTripMode(mode) {
+  setActiveTravelMode(mode);
+}
+
+let tripPanelOpen = false;
+function toggleTripPanel(forceOpen) {
+  tripPanelOpen = (typeof forceOpen === 'boolean') ? forceOpen : !tripPanelOpen;
+  document.getElementById('trip-body').style.display = tripPanelOpen ? 'block' : 'none';
+  document.getElementById('tpc').classList.toggle('open', tripPanelOpen);
+}
+
+function startNavigation() {
+  if (!fromLatLng || !toLatLng || !currentRouteCoords) {
+    const rr = document.getElementById('route-result');
+    rr.style.display = 'block';
+    rr.innerHTML = '⚠ Search a route first, then start navigation.';
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    const rr = document.getElementById('route-result');
+    rr.style.display = 'block';
+    rr.innerHTML = '⚠ Live navigation needs location access, which this browser/device does not support.';
+    return;
+  }
+
+  navActive = true;
+  const mode = selectedTravelMode;
+  const modeIcon  = { car:'&#128663;', bike:'&#127949;', train:'&#128646;' }[mode];
+  const modeLabel = { car:'Driving', bike:'Cycling', train:'By Train' }[mode];
+
+  document.getElementById('nav-mode-icon').innerHTML = modeIcon;
+  document.getElementById('nav-from-label').textContent = currentRouteFromName;
+  document.getElementById('nav-to-label').textContent   = currentRouteToName;
+  document.getElementById('nav-eta').textContent = 'Waiting for GPS…';
+  document.getElementById('nav-sub').textContent = modeLabel + ' · move to begin tracking';
+  document.getElementById('nav-progress-fill').style.width = '0%';
+  document.getElementById('nav-hud').style.display = 'block';
+  document.getElementById('overview-btn').style.display = 'none';
+  toggleTripPanel(false);
+
+  
+  map.dragging.disable();
+  map.scrollWheelZoom.disable();
+
+  
+  if (navWatchId) navigator.geolocation.clearWatch(navWatchId);
+
+  navWatchId = navigator.geolocation.watchPosition(
+    pos => {
+      if (!navActive) return;
+      const ll = L.latLng(pos.coords.latitude, pos.coords.longitude);
+      placeMyLocationMarker(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+
+      const { remainKm, frac } = remainingRouteDistance(ll, currentRouteCoords);
+      navUpdateProgress(frac, remainKm, mode, modeLabel);
+      map.panTo(ll, { animate:true });
+
+      
+      if (remainKm < 0.05 || frac > 0.99) finishNavigation();
+    },
+    err => {
+      let msg = 'Location signal lost.';
+      if (err.code === 1) msg = 'Location permission denied — enable it to navigate.';
+      else if (err.code === 3) msg = 'Location request timed out — still listening…';
+      document.getElementById('nav-sub').textContent = msg;
+    },
+    { enableHighAccuracy:true, maximumAge:5000, timeout:15000 }
+  );
+}
+
+
+function remainingRouteDistance(userLatLng, coords) {
+  let nearestIdx = 0, bestDist = Infinity;
+  coords.forEach((c, i) => {
+    const d = userLatLng.distanceTo(L.latLng(c[0], c[1]));
+    if (d < bestDist) { bestDist = d; nearestIdx = i; }
+  });
+
+  
+  let remainM = 0;
+  for (let i = nearestIdx; i < coords.length - 1; i++) {
+    remainM += L.latLng(coords[i][0], coords[i][1]).distanceTo(L.latLng(coords[i+1][0], coords[i+1][1]));
+  }
+
+  
+  let totalM = 0;
+  for (let i = 0; i < coords.length - 1; i++) {
+    totalM += L.latLng(coords[i][0], coords[i][1]).distanceTo(L.latLng(coords[i+1][0], coords[i+1][1]));
+  }
+
+  const frac = totalM > 0 ? 1 - (remainM / totalM) : 0;
+  return { remainKm: remainM / 1000, frac: Math.max(0, Math.min(1, frac)) };
+}
+
+function navUpdateProgress(frac, remainKm, mode, modeLabel) {
+  const totalMin  = currentTripDurMin[mode] || 1;
+  const remainMin = Math.max(0, Math.round(totalMin * (1 - frac)));
+  document.getElementById('nav-eta').textContent = remainMin <= 0 ? 'Arriving' : remainMin + ' min remaining';
+  document.getElementById('nav-sub').textContent  = `${modeLabel} · ${remainKm.toFixed(2)} km left`;
+  document.getElementById('nav-progress-fill').style.width = Math.round(frac*100) + '%';
+}
+
+function finishNavigation() {
+  document.getElementById('nav-eta').textContent = 'You have arrived';
+  document.getElementById('nav-sub').textContent = currentRouteToName;
+  document.getElementById('nav-progress-fill').style.width = '100%';
+  setTimeout(endNavigation, 2200);
+}
+
+function endNavigation() {
+  navActive = false;
+  if (navWatchId) { navigator.geolocation.clearWatch(navWatchId); navWatchId = null; }
+  document.getElementById('nav-hud').style.display = 'none';
+  document.getElementById('overview-btn').style.display = 'flex';
+  map.dragging.enable();
+  map.scrollWheelZoom.enable();
+  if (currentRouteCoords) map.fitBounds(L.polyline(currentRouteCoords).getBounds(), { padding:[60,60] });
+}
+
+const GURUGRAM_BBOX = '76.88,28.32,77.20,28.57'; 
+
+// ===== ArcGIS World Geocoding Service =====
+// Get a free key at https://developers.arcgis.com (Geocoding API: free up to 20,000 requests/month).
+const ARCGIS_API_KEY = 'AAPTaf3mNeSr7d7P14Tjm8CeHPQ..h3m6-hFNU_o3pz4c-13yPk7g1jeHJ4ExyT49KSD43MGy0f2JpvBmtjXAkNI2aOHSNTP5AfdAR1QSlfwO-HeIPDQel_pNFIMgn6ypOVa2UV2P-1jGmb7JxdWf853accgQtFdi_69LH_TPjiy5wCyj57EvHtu7zYUKKlYy_cfDLFCdbk_1oK_iw2DBfnvBYF-wolN8Hu5_28dclX2ZwSgij89QOC6NPid81cfhqAOMZuOD-WsFyT3LwZ3qipLbAT1_5RyZqdMj';
+
+const ARCGIS_GEOCODE_URL = 'https://geocode-api.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates';
+
+const GURUGRAM_CENTER = '77.0266,28.4595'; // lon,lat — used to bias geocoding toward Gurugram
+
+function arcgisFindCandidates(query, { bounded = true, limit = 6 } = {}) {
+  const params = new URLSearchParams({
+    f: 'json',
+    singleLine: query,
+    outFields: '*',
+    maxLocations: String(limit),
+    location: GURUGRAM_CENTER,   // biases results toward Gurugram even when not strictly bounded
+    token: ARCGIS_API_KEY
+  });
+  if (bounded) params.set('searchExtent', GURUGRAM_BBOX);
+  return fetch(`${ARCGIS_GEOCODE_URL}?${params.toString()}`)
+    .then(r => r.json())
+    .then(data => {
+      const candidates = (data && data.candidates) ? data.candidates : [];
+      
+      return candidates.sort((a, b) => (b.score || 0) - (a.score || 0));
+    });
+}
+
+// ===== Straight-line ("as the crow flies") distance, used to detect indirect routes =====
+function haversineKm(a, b) {
+  const R = 6371;
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLng = (b.lng - a.lng) * Math.PI / 180;
+  const lat1 = a.lat * Math.PI / 180, lat2 = b.lat * Math.PI / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// ===== Snap a raw geocoded point onto the nearest drivable road =====
+// Geocoders (ArcGIS/Nominatim) often return a point on a building footprint,
+// inside a plot, or on a service lane a few meters off the actual road centerline.
+// OSRM's routing graph then has to invent a short stub to reach that exact
+// point, which can look like a "wrong" start/end. Snapping first means the
+// route starts and ends exactly on the road network — no stub, no ambiguity
+// about where the pin "really" is for routing purposes.
+function osrmSnap(latlng) {
+  const url = `https://router.project-osrm.org/nearest/v1/driving/${latlng.lng},${latlng.lat}?number=1`;
+  return fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      if (data && data.code === 'Ok' && data.waypoints && data.waypoints.length) {
+        const [lng, lat] = data.waypoints[0].location;
+        // Ignore snaps that jump implausibly far (>300m) — likely a bad/no
+        // nearby road match — and keep the original point instead.
+        const snapped = L.latLng(lat, lng);
+        return latlng.distanceTo(snapped) < 300 ? snapped : latlng;
+      }
+      return latlng;
+    })
+    .catch(err => { console.warn('[OSRM snap] /nearest request failed, using unsnapped point:', err.message || err); return latlng; });
+}
+
+// ===== Manual road-corridor corrections =====
+// OSRM/ORS's free routing graphs (built on OpenStreetMap) sometimes pick a
+// technically-valid but wrong-in-practice path between two well-known points —
+// e.g. routing Subhash Chowk -> HUDA City Centre out west through Sector
+// 33/38/40/45 instead of the actual commuter road (Netaji Subhash Marg /
+// Mehrauli-Gurgaon Rd) that everyone actually drives, because OSM's speed/road
+// class tags for the newer sector roads are incomplete. Same fix pattern as
+// PLACE_ALIASES: rather than trust the router blindly, force it through a
+// known-correct waypoint for these specific corridors. Radius is in meters —
+// how close an A/B point must be to the corridor's endpoint to trigger it.
+const ROUTE_VIA_OVERRIDES = [
+  {
+    label: 'Subhash Chowk <-> HUDA City Centre / Millennium City Centre (via Netaji Subhash Marg)',
+    a: [28.428713, 77.036895],
+    b: [28.4593, 77.0724],
+    // Verified against Places' own pin for the road itself (not a guessed
+    // nearby landmark) — sits ~280m off the direct line, close to the
+    // midpoint, which is what a real forced waypoint should look like.
+    via: [28.4417558, 77.0560865],
+    radiusM: 500
+  }
+];
+
+function findViaOverride(fromLL, toLL) {
+  for (const o of ROUTE_VIA_OVERRIDES) {
+    const pA = L.latLng(o.a[0], o.a[1]), pB = L.latLng(o.b[0], o.b[1]);
+    const nearA = fromLL.distanceTo(pA) < o.radiusM, nearB = toLL.distanceTo(pB) < o.radiusM;
+    const nearBrev = fromLL.distanceTo(pB) < o.radiusM, nearArev = toLL.distanceTo(pA) < o.radiusM;
+    if ((nearA && nearB) || (nearBrev && nearArev)) return L.latLng(o.via[0], o.via[1]);
+  }
+  return null;
+}
+
+// ===== Routing: OSRM (free, no API key/billing required) =====
+function osrmRoute(fromLatLng, toLatLng, viaLatLng) {
+  // alternatives=true asks OSRM for more than one drivable path between A and B
+  // (when the road network actually offers a different option). With a via point,
+  // OSRM is forced through it, so alternatives lose their meaning — skip that flag.
+  const points = viaLatLng
+    ? [fromLatLng, viaLatLng, toLatLng]
+    : [fromLatLng, toLatLng];
+  const coordStr = points.map(p => `${p.lng},${p.lat}`).join(';');
+  const altFlag = viaLatLng ? '' : '&alternatives=true';
+  const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson${altFlag}`;
+  return fetch(url)
+    .then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then(data => {
+      if (data.code !== 'Ok' || !data.routes || !data.routes.length) {
+        console.warn(`[OSRM] no route returned (code: ${data.code || 'unknown'})${data.message ? ' — ' + data.message : ''}`);
+        return [];
+      }
+      return data.routes.map(route => ({
+        coords: route.geometry.coordinates.map(c => [c[1], c[0]]),
+        distKm: +(route.distance / 1000).toFixed(1),
+        durMin: Math.max(1, Math.round(route.duration / 60)),
+        source: 'OSRM'
+      }));
+    })
+    .catch(err => {
+      // This used to be a silent `.catch(() => [])` — any CORS block, ad-blocker
+      // interference, or network failure disappeared with zero trace, which is
+      // exactly the kind of thing that was happening here. Now it's loud.
+      console.error('[OSRM] request failed — this is likely why routes are falling back to approximate paths:', err.message || err);
+      return [];
+    });
+}
+
+// ===== Routing: OpenRouteService (free, no billing — needs a free API key) =====
+// Get one at https://openrouteservice.org/dev/#/signup (no credit card required, ~2000 requests/day).
+// Paste it below. Left blank, this source is simply skipped and OSRM is used alone.
+const ORS_API_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjljNDQ2ZjkxNzAxZjRiNmZhZDMyNDM4MzZkZTY5ZDVkIiwiaCI6Im11cm11cjY0In0=';
+
+function orsRoute(fromLatLng, toLatLng, viaLatLng) {
+  if (!ORS_API_KEY) return Promise.resolve([]);
+  const points = viaLatLng
+    ? [fromLatLng, viaLatLng, toLatLng]
+    : [fromLatLng, toLatLng];
+  const coordinates = points.map(p => [p.lng, p.lat]);
+  const body = { coordinates };
+  if (!viaLatLng) body.alternative_routes = { target_count: 2, share_factor: 0.6, weight_factor: 1.4 };
+  return fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', {
+    method: 'POST',
+    headers: { 'Authorization': ORS_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+    .then(r => r.json().then(data => ({ ok: r.ok, status: r.status, data })))
+    .then(({ ok, status, data }) => {
+      if (!ok) {
+        console.warn(`[ORS] request failed (HTTP ${status}): ${(data && data.error && data.error.message) || 'unknown error'} — check the key is correct and hasn't hit its daily quota.`);
+        return [];
+      }
+      if (!data.features || !data.features.length) return [];
+      return data.features.map(f => ({
+        coords: f.geometry.coordinates.map(c => [c[1], c[0]]),
+        distKm: +(f.properties.summary.distance / 1000).toFixed(1),
+        durMin: Math.max(1, Math.round(f.properties.summary.duration / 60)),
+        source: 'ORS'
+      }));
+    })
+    .catch(err => { console.warn('[ORS] request threw an error:', err.message); return []; });
+}
+
+// Combines OSRM (always available, free) with OpenRouteService (only if OSRM's
+// best option looks unusually indirect) so the app always has a fallback chain
+// rather than a hard failure if any single source is down or unconfigured.
+// Note: still named arcgisRoute() so drawArcGISRoute()/fetchRoadGeometry() below don't need changes.
+// Real ArcGIS World Route Service requires a payment method on file (premium service) even on the free tier,
+// so routing uses OSRM/ORS here while geocoding (above) continues to use ArcGIS, which works without billing.
+function arcgisRoute(fromLatLng, toLatLng, viaLatLng) {
+  const straightKm = haversineKm(fromLatLng, toLatLng);
+
+  // Known-corridor correction (see ROUTE_VIA_OVERRIDES above) — only applied
+  // when the caller hasn't already forced a specific via point of their own.
+  const overrideVia = viaLatLng || findViaOverride(fromLatLng, toLatLng);
+  const isAutoCorridorFix = !viaLatLng && !!overrideVia;
+  if (isAutoCorridorFix) {
+    console.info('[Routing] known-corridor override applied for this A/B pair.');
+  }
+
+  function stitch(coords) {
+    // Stitch the original (unsnapped) A/B points onto the road-matched geometry
+    // so the drawn line touches the actual pin instead of stopping a few
+    // meters short at the snapped road point.
+    return [fromLatLng, ...coords, toLatLng].map((p, i, arr) => {
+      if (i > 0) {
+        const prev = arr[i - 1];
+        const same = L.latLng(prev.lat ?? prev[0], prev.lng ?? prev[1])
+          .equals(L.latLng(p.lat ?? p[0], p.lng ?? p[1]));
+        if (same) return null;
+      }
+      return Array.isArray(p) ? p : [p.lat, p.lng];
+    }).filter(Boolean);
+  }
+
+  function finalize(all) {
+    if (!all.length) return null;
+    const withDetour = all.map(r => ({ ...r, coords: stitch(r.coords), detourRatio: +(r.distKm / straightKm).toFixed(2) }));
+
+    // Dedupe near-identical routes (routers sometimes return the same physical
+    // road twice under slightly different geometry) so the switch list doesn't
+    // show two entries that are really the same path.
+    const uniq = [];
+    withDetour.forEach(r => {
+      const dup = uniq.find(u => Math.abs(u.distKm - r.distKm) < 0.1 && Math.abs(u.durMin - r.durMin) <= 1);
+      if (!dup) uniq.push(r);
+    });
+    uniq.sort((a, b) => a.durMin - b.durMin);
+
+    const fastest  = uniq.slice().sort((a, b) => a.durMin - b.durMin)[0];
+    const shortest = uniq.slice().sort((a, b) => a.distKm - b.distKm)[0];
+
+    // Keep old shape working (coords/distKm/durMin = fastest route) for any caller
+    // that doesn't know about alternatives yet, plus expose fastest/shortest/all.
+    return { ...fastest, fastest, shortest, all: uniq };
+  }
+
+  // Snap A/B onto the actual road network before asking OSRM/ORS to route —
+  // fixes stub-like start/end segments from geocoded points landing just off
+  // the road (inside a plot, on a building footprint, etc).
+  return Promise.all([osrmSnap(fromLatLng), osrmSnap(toLatLng)]).then(([snapFrom, snapTo]) => {
+    // Natural alternatives (OSRM's own alternatives=true, never forced through
+    // any via) run alongside the corridor-override route (if any) so the
+    // person gets a real choice between them instead of only ever seeing
+    // whichever one wins internally. If the caller passed an explicit via of
+    // their own, that's a deliberate choice — skip natural alternatives and
+    // just route through it.
+    const naturalP = viaLatLng ? Promise.resolve([]) : osrmRoute(snapFrom, snapTo, null);
+    const overrideP = overrideVia ? osrmRoute(snapFrom, snapTo, overrideVia).then(rs => rs.map(r => ({ ...r, label: isAutoCorridorFix ? 'corridor-fix' : undefined }))) : Promise.resolve([]);
+
+    return Promise.all([naturalP, overrideP]).then(([naturalRoutes, overrideRoutes]) => {
+      const combined = [...naturalRoutes, ...overrideRoutes];
+      if (!combined.length) {
+        // Nothing at all from OSRM — ORS is our only shot, key or not.
+        return orsRoute(snapFrom, snapTo, overrideVia).then(finalize);
+      }
+
+      const bestDetour = Math.min(...combined.map(r => r.distKm / straightKm));
+
+      // 1.5x straight-line distance is a generous allowance for real road layouts
+      // (rivers, sectors, one-ways). Beyond that, it's worth a second opinion —
+      // unless a corridor override already gave us a trusted path, in which
+      // case we still ask ORS too so it can show up as another switchable option.
+      if (bestDetour <= 1.5 || !ORS_API_KEY) {
+        return finalize(combined);
+      }
+
+      return orsRoute(snapFrom, snapTo, overrideVia).then(orsRoutes => finalize([...combined, ...orsRoutes]));
+    });
+  });
+}
+// Widened south to 28.15 / west to 76.80 / north to 28.60 so Sohna, Pataudi, and
+// Manesar (all within GMDA's actual jurisdiction) aren't wrongly rejected as
+// "outside Gurugram" by isInGurugram() below.
+const GURUGRAM_BOUNDS = L.latLngBounds([28.15, 76.80], [28.60, 77.25]);
+
+let fromLatLng = null, toLatLng = null, viaLatLng = null;
+let previewMarkerA = null, previewMarkerB = null;
+
+function makePinIcon(label, bg) {
+  return L.divIcon({
+    html: `<div style="background:${bg};color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.25)">${label}</div>`,
+    className: '', iconSize: [24,24], iconAnchor: [12,12]
+  });
+}
+
+function setPreviewMarker(which, latlng, name) {
+  
+  if (which === 'A') {
+    if (previewMarkerA) { map.removeLayer(previewMarkerA); previewMarkerA = null; }
+    if (!latlng || routingControl) return; 
+    previewMarkerA = L.marker(latlng, { icon: makePinIcon('A', '#2563eb') }).addTo(map);
+    previewMarkerA.bindTooltip(name || 'From', { permanent: false });
+  } else {
+    if (previewMarkerB) { map.removeLayer(previewMarkerB); previewMarkerB = null; }
+    if (!latlng || routingControl) return;
+    previewMarkerB = L.marker(latlng, { icon: makePinIcon('B', '#dc2626') }).addTo(map);
+    previewMarkerB.bindTooltip(name || 'To', { permanent: false });
+  }
+}
+
+function clearPreviewMarkers() {
+  if (previewMarkerA) { map.removeLayer(previewMarkerA); previewMarkerA = null; }
+  if (previewMarkerB) { map.removeLayer(previewMarkerB); previewMarkerB = null; }
+}
+
+function isInGurugram(latlng) {
+  return GURUGRAM_BOUNDS.contains(latlng);
+}
+
+// ===== Reject geocoder results that don't actually relate to what was typed =====
+// ArcGIS/Nominatim do fuzzy address interpolation: when the exact POI isn't in
+// their index, they can confidently return a DIFFERENT real place that just
+// scores well on their internal matcher (e.g. "GD Goenka University" ->
+// "Gurugram University" — both contain "University"/"Gurugram" but are
+// unrelated institutions ~25km apart). Taking candidates[0] unconditionally
+// is how that slips through silently. This does a cheap word-overlap check
+// before trusting a result: at least one distinctive (non-generic) word from
+// the query must appear in the returned address text.
+const GEOCODE_STOPWORDS = new Set([
+  'gurugram','gurgaon','haryana','india','road','rd','marg','sector','chowk',
+  'town','city','near','the','of','and','district','tehsil','rural','centre',
+  'center','station','metro','district','block','phase'
+]);
+function looksRelevant(query, resultAddress) {
+  const qWords = normalizePlaceName(query).split(/\s+/).filter(w => w.length >= 4 && !GEOCODE_STOPWORDS.has(w));
+  if (!qWords.length) return true; // nothing distinctive to check (e.g. just a sector number) — trust it
+  const addr = (resultAddress || '').toLowerCase();
+  return qWords.some(w => addr.includes(w));
+}
+
+const PLACE_ALIASES = [
+  // Anchored with ^...$ so this only matches "bus stand" / "gurgaon bus stand" / "isbt" on their
+  // own — NOT "Sohna bus stand" or any other "<place> bus stand" query. The old version used an
+  // *optional* gurgaon/gurugram prefix with no anchor, so it matched "bus stand" anywhere in any
+  // string and silently sent every "<town> bus stand" search here, which is exactly what caused
+  // "Sohna bus stand" to resolve to Gurugram's bus stand and show a tiny, wrong distance.
+  { match: /^(?:old\s*)?(?:gurgaon\s*|gurugram\s*)?bus\s*stand$|^isbt$/i, name: 'Gurugram Bus Stand (Old Delhi Rd, near Civil Hospital)', latlng: [28.4693, 77.0192] },
+  { match: /sohna\s*bus\s*stand/i,                 name: 'Sohna Bus Stand', latlng: [28.2530, 77.0655] },
+  // FIX: was /\bsohna\b(?!\s*road)/i — that lookahead only excludes "sohna"
+  // when the very next word is "road", so any query with "sohna" ANYWHERE
+  // else in it (e.g. "Old Sohna Dhani Road", "Sohna Rural", "GD Goenka
+  // University, Sohna") still matched and got silently overridden to the
+  // generic Sohna Town centroid. Now only fires when the whole query IS
+  // basically just "Sohna" (optionally + Town/Gurugram/Haryana) — a specific
+  // road, campus, or landmark that happens to contain "Sohna" is left alone
+  // to be geocoded (or alias-matched) properly instead.
+  { match: /^\s*sohna(\s+(town|gurugram|haryana))?\s*$/i, name: 'Sohna Town (GMDA jurisdiction)', latlng: [28.2489, 77.0664] },
+  { match: /gd\s*goenka(\s*university)?/i,           name: 'GD Goenka University, Sohna', latlng: [28.265437, 77.0667704] },
+  { match: /old\s*sohna\s*dhani\s*road/i,             name: 'Old Sohna Dhani Road', latlng: [28.2647381, 77.0619387] },
+  { match: /huda\s*city\s*cent(?:re|er)/i,       name: 'Millennium City Centre Gurugram (formerly HUDA City Centre)', latlng: [28.4593, 77.0724] },
+  { match: /sikander\s*pur/i,                     name: 'Sikanderpur', latlng: [28.4738, 77.0822] },
+  { match: /iffco\s*chowk/i,                      name: 'IFFCO Chowk', latlng: [28.4721, 77.0726] },
+  { match: /rajiv\s*chowk/i,                      name: 'Rajiv Chowk (NH-48 / Sohna Road / Old Delhi-Gurgaon Rd junction)', latlng: [28.4456, 77.0336] },
+  { match: /cyber\s*(city|hub)/i,                 name: 'DLF Cyber City', latlng: [28.4946, 77.0880] },
+  { match: /cyber\s*park/i,                       name: 'DLF Cyber Park', latlng: [28.4878, 77.0903] },
+  { match: /ambience\s*mall/i,                    name: 'Ambience Mall, NH-8', latlng: [28.5018, 77.0950] },
+  { match: /mg\s*road/i,                          name: 'MG Road', latlng: [28.4799, 77.0853] },
+  { match: /golf\s*course\s*road/i,               name: 'Golf Course Road', latlng: [28.4595, 77.1025] },
+  { match: /golf\s*course\s*ext(ension)?\s*road/i,name: 'Golf Course Extension Road', latlng: [28.4023, 77.0950] },
+  { match: /sohna\s*road/i,                       name: 'Sohna Road', latlng: [28.4106, 77.0376] },
+  { match: /udyog\s*vihar/i,                       name: 'Udyog Vihar', latlng: [28.5022, 77.0876] },
+  { match: /signature\s*tower/i,                  name: 'Signature Towers', latlng: [28.4934, 77.0913] },
+  { match: /huda\s*city\s*center\s*metro/i,        name: 'Millennium City Centre Metro Station (formerly HUDA City Centre)', latlng: [28.4593, 77.0724] },
+  { match: /shankar\s*chowk/i,                     name: 'Shankar Chowk', latlng: [28.4878, 77.0903] },
+  { match: /(rapid\s*metro|cyber\s*city\s*metro)/i,name: 'Cyber City Rapid Metro Station', latlng: [28.4961, 77.0894] },
+  { match: /dlf\s*phase\s*1/i,                     name: 'DLF Phase 1', latlng: [28.4789, 77.0938] },
+  { match: /dlf\s*phase\s*2/i,                     name: 'DLF Phase 2', latlng: [28.4847, 77.0950] },
+  { match: /dlf\s*phase\s*3/i,                     name: 'DLF Phase 3', latlng: [28.4920, 77.0950] },
+  { match: /dlf\s*phase\s*4/i,                     name: 'DLF Phase 4', latlng: [28.4636, 77.0958] },
+  { match: /dlf\s*phase\s*5/i,                     name: 'DLF Phase 5', latlng: [28.4530, 77.1030] },
+  { match: /south\s*city/i,                        name: 'South City', latlng: [28.4475, 77.0408] },
+  { match: /palam\s*vihar/i,                       name: 'Palam Vihar', latlng: [28.5169, 77.0231] },
+  { match: /sushant\s*lok/i,                       name: 'Sushant Lok', latlng: [28.4690, 77.0779] },
+  { match: /vatika\s*chowk/i,                      name: 'Vatika Chowk (Sohna Road × Golf Course Ext. Road)', latlng: [28.4015, 77.0478] },
+  { match: /subhash\s*chowk/i,                     name: 'Subhash Chowk (Sohna Road underpass)', latlng: [28.428713, 77.036895] },
+  { match: /sheetla\s*mata\s*mandir/i,              name: 'Sheetla Mata Mandir, Sector 6', latlng: [28.4783, 77.0305] },
+  { match: /rajiv\s*chowk\s*flyover/i,             name: 'Rajiv Chowk Flyover', latlng: [28.4456, 77.0336] },
+  { match: /hero\s*honda\s*chowk/i,                name: 'Hero Honda Chowk', latlng: [28.4490, 77.0590] },
+  { match: /kherki\s*daula/i,                      name: 'Kherki Daula Toll Plaza', latlng: [28.4344, 76.9892] },
+  { match: /raheja\s*mall/i,                       name: 'Raheja Mall', latlng: [28.4598, 77.0723] },
+  { match: /(cross\s*point|crosspoint)\s*mall/i,   name: 'Crosspoint Mall', latlng: [28.4598, 77.0710] },
+  { match: /m3m\s*urbana/i,                        name: 'M3M Urbana', latlng: [28.4101, 77.0958] },
+  { match: /good\s*earth\s*city\s*centre/i,        name: 'Good Earth City Centre', latlng: [28.3994, 77.0978] },
+  { match: /sector\s*29\b/i,                       name: 'Sector 29 Market', latlng: [28.4773, 77.0613] },
+  { match: /sector\s*14\s*market/i,                name: 'Sector 14 Market', latlng: [28.4669, 77.0286] },
+  { match: /civil\s*hospital/i,                    name: 'Civil Hospital, Sector 10', latlng: [28.4730, 77.0095] },
+  { match: /medanta/i,                              name: 'Medanta Hospital', latlng: [28.4400, 77.0820] },
+  { match: /artemis\s*hospital/i,                  name: 'Artemis Hospital', latlng: [28.4332, 77.0937] },
+  { match: /fortis\s*hospital/i,                    name: 'Fortis Hospital', latlng: [28.4283, 77.0791] },
+  { match: /max\s*hospital/i,                       name: 'Max Hospital, Sector 56', latlng: [28.4116, 77.0998] },
+  { match: /iffco\s*chowk\s*metro/i,                name: 'IFFCO Chowk Metro Station', latlng: [28.4721, 77.0726] },
+  { match: /omaxe\s*celebration\s*mall/i,           name: 'Omaxe Celebration Mall, Sector 48', latlng: [28.4053, 77.0578] },
+  { match: /mgf\s*mega(\s*city)?\s*mall/i,          name: 'MGF Megacity Mall, MG Road', latlng: [28.4799, 77.0938] },
+  { match: /dt\s*mega\s*mall/i,                      name: 'DT Mega Mall, MG Road', latlng: [28.4781, 77.0860] },
+  { match: /sapphire\s*(83\s*)?mall/i,                name: 'Sapphire 83 Mall', latlng: [28.4419, 76.9989] },
+  { match: /vegas\s*mall/i,                          name: 'Vegas Mall, Dwarka Expressway', latlng: [28.5093, 76.9982] },
+  { match: /m3m\s*cosmopolitan/i,                   name: 'M3M Cosmopolitan Mall, Golf Course Ext Road', latlng: [28.4044, 77.0959] },
+  { match: /dlf\s*mall\s*of\s*india/i,               name: 'DLF Mall of India (Noida — outside Gurugram)', latlng: [28.5677, 77.3261] },
+  { match: /dlf\s*(the\s*)?camellias/i,              name: 'DLF The Camellias, Golf Course Road', latlng: [28.4154, 77.0991] },
+  { match: /dlf\s*aralias/i,                         name: 'DLF Aralias, Golf Course Road', latlng: [28.4321, 77.0964] },
+  { match: /dlf\s*magnolias/i,                       name: 'DLF The Magnolias, Golf Course Road', latlng: [28.4297, 77.0972] },
+  { match: /m3m\s*golfestate/i,                      name: 'M3M Golfestate, Sector 65', latlng: [28.4087, 77.0945] },
+  { match: /emaar\s*palm\s*gardens/i,                name: 'Emaar Palm Gardens, Sector 83', latlng: [28.4178, 76.9837] },
+  { match: /tata\s*primanti/i,                       name: 'Tata Primanti, Sector 72', latlng: [28.4280, 77.0596] },
+  { match: /vatika\s*(india\s*)?next/i,              name: 'Vatika India Next, Sector 82-83', latlng: [28.4061, 76.9929] },
+  { match: /ireo\s*grand\s*arch/i,                   name: 'Ireo Grand Arch, Sector 58', latlng: [28.4188, 77.1059] },
+  { match: /bestech\s*park\s*view/i,                 name: 'Bestech Park View, Sector 47', latlng: [28.4296, 77.0871] },
+  { match: /godrej\s*summit/i,                       name: 'Godrej Summit, Sector 104', latlng: [28.4944, 76.9695] },
+  { match: /kingdom\s*of\s*dreams/i,                 name: 'Kingdom of Dreams, Sector 29', latlng: [28.4691, 77.0625] },
+  { match: /leisure\s*valley\s*park/i,               name: 'Leisure Valley Park, Sector 29', latlng: [28.4699, 77.0648] },
+  { match: /aravalli\s*bio(diversity)?\s*park/i,    name: 'Aravalli Biodiversity Park', latlng: [28.4380, 77.1390] },
+  { match: /huda\s*ground/i,                         name: 'HUDA Ground, Sector 29', latlng: [28.4734, 77.0623] },
+  { match: /netaji\s*sub(?:h|hash|has)?\s*(chandra\s*bose\s*)?(road|marg)/i, name: 'Netaji Subhash Chandra Bose Road, Sector 44', latlng: [28.4715, 77.0795] },
+  { match: /\bgmda\b|gurugram\s*metropolitan\s*development\s*authority|gurgaon\s*metropolitan\s*development\s*authority/i, name: 'GMDA Head Office, Plot 3, Sector 44', latlng: [28.4550, 77.06927] },
+
+  // ===== Added: additional chowks, transit hubs, hospitals, malls, universities =====
+  { match: /atul\s*kataria\s*chowk/i,              name: 'Atul Kataria Chowk, Sector 14', latlng: [28.4810, 77.0481] },
+  { match: /basai\s*chowk/i,                       name: 'Basai Chowk', latlng: [28.4613, 76.9977] },
+  { match: /(gurgaon|gurugram)\s*rail(way)?\s*stat(ion)?|\bggn\b\s*station/i, name: 'Gurugram Railway Station (Old Railway Road)', latlng: [28.4735, 77.0067] },
+  { match: /silokhera(\s*chowk)?/i,                name: 'Silokhera, Sector 41', latlng: [28.4500, 77.0430] },
+  { match: /khandsa\s*road/i,                      name: 'Khandsa Road', latlng: [28.4650, 77.0150] },
+  { match: /daulatabad\s*road/i,                   name: 'Daulatabad Road', latlng: [28.4550, 76.9950] },
+  { match: /guru\s*dronacharya/i,                  name: 'Guru Dronacharya Metro Station', latlng: [28.4780, 77.0940] },
+  { match: /sadar\s*bazar/i,                       name: 'Sadar Bazar, Old Gurugram', latlng: [28.4680, 77.0170] },
+  { match: /kapashera(\s*border)?/i,                name: 'Kapashera Border (Delhi–Gurugram)', latlng: [28.5215, 77.0950] },
+  { match: /rajokri(\s*border)?/i,                  name: 'Rajokri Border (Delhi–Gurugram, NH48)', latlng: [28.5280, 77.0980] },
+  { match: /dwarka\s*expressway/i,                 name: 'Dwarka Expressway', latlng: [28.5100, 76.9900] },
+  { match: /\bnpr\b|northern\s*peripheral\s*road/i, name: 'Northern Peripheral Road (NPR)', latlng: [28.4550, 76.9800] },
+  { match: /\bspr\b|southern\s*peripheral\s*road/i, name: 'Southern Peripheral Road (SPR)', latlng: [28.4100, 77.0700] },
+  { match: /paras\s*hospital/i,                     name: 'Paras Hospital', latlng: [28.4426, 77.0725] },
+  { match: /columbia\s*asia/i,                      name: 'Columbia Asia Hospital, Palam Vihar', latlng: [28.5070, 77.0280] },
+  { match: /sgt\s*university/i,                     name: 'SGT University, Budhera', latlng: [28.3400, 76.9350] },
+  { match: /amity\s*university/i,                   name: 'Amity University, Gurugram', latlng: [28.4530, 76.9280] },
+  { match: /kr\s*mangalam/i,                        name: 'KR Mangalam University', latlng: [28.4180, 76.9950] },
+  { match: /shri\s*ram\s*school/i,                  name: 'The Shri Ram School, Aravali', latlng: [28.4600, 77.0950] },
+  { match: /dps\s*sector\s*45/i,                    name: 'DPS, Sector 45', latlng: [28.4270, 77.0800] },
+  { match: /sahara\s*mall/i,                        name: 'Sahara Mall, MG Road', latlng: [28.4772, 77.0873] },
+  { match: /airia\s*mall/i,                         name: 'Airia Mall, Golf Course Ext Road', latlng: [28.4020, 77.0950] },
+  { match: /global\s*foyer/i,                       name: 'Global Foyer Mall, Golf Course Road', latlng: [28.4280, 77.0940] },
+  { match: /gold\s*souk/i,                          name: 'Gold Souk Mall, Sector 43', latlng: [28.4030, 77.0620] },
+  { match: /central\s*plaza/i,                      name: 'Central Plaza Mall, Golf Course Road', latlng: [28.4290, 77.0810] },
+  { match: /emaar\s*metro\s*walk/i,                 name: 'Emaar Metro Walk Mall, Sector 28', latlng: [28.4590, 77.0715] },
+  { match: /malibu\s*town/i,                        name: 'Malibu Town, Sector 47', latlng: [28.4180, 77.0680] },
+  { match: /mini\s*secretariat|\bdc\s*office\b/i,   name: 'Mini Secretariat (DC Office), Gurugram', latlng: [28.4630, 77.0270] },
+  { match: /police\s*(head\s*quarters|hq)/i,        name: 'Gurugram Police Headquarters', latlng: [28.4650, 77.0250] },
+  { match: /manesar(\s*imt)?\s*chowk|imt\s*chowk/i, name: 'IMT Manesar Chowk', latlng: [28.3600, 76.9300] },
+  { match: /ghata\s*chowk/i,                        name: 'Ghata Chowk, Sohna Road', latlng: [28.3980, 77.0870] },
+  { match: /narsinghpur/i,                          name: 'Narsinghpur, Sohna Road', latlng: [28.4180, 77.0480] },
+  { match: /wazirabad(?!.*chowk)/i,                 name: 'Wazirabad, Sohna Road', latlng: [28.3850, 77.0700] }
+];
+
+function normalizePlaceName(q) {
+  return q.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function resolveAlias(query) {
+  const norm = normalizePlaceName(query);
+  const matches = PLACE_ALIASES.filter(a => a.match.test(norm));
+  if (!matches.length) return null;
+  
+  const hit = matches.reduce((best, a) => {
+    const len = norm.match(a.match)[0].length;
+    return (!best || len > best.len) ? { alias: a, len } : best;
+  }, null).alias;
+  return { latlng: L.latLng(hit.latlng[0], hit.latlng[1]), name: hit.name };
+}
+
+// ===== Location search: Photon (free, keyless geocoder built on OpenStreetMap
+// data, purpose-built for autocomplete-as-you-type) =====
+// This is what restores rich POI coverage — malls, hospitals, landmarks,
+// restaurants — without any Google dependency. ArcGIS's index leans toward
+// addresses/streets and often misses named businesses; Photon's OSM-backed
+// index tags and searches actual named places directly, so typing "cyber
+// hub" or "artemis hospital" returns real matching results, not just streets.
+// No API key or billing required — https://photon.komoot.io is a free public
+// instance intended for exactly this kind of typeahead search.
+const PHOTON_URL = 'https://photon.komoot.io/api/';
+const GURUGRAM_BBOX_PHOTON = '76.80,28.15,77.25,28.60'; // minLon,minLat,maxLon,maxLat
+
+function photonToResult(feature, query) {
+  const p = feature.properties || {};
+  const [lon, lat] = feature.geometry.coordinates;
+  const context = [p.street, p.district || p.suburb, p.city, p.state].filter(Boolean);
+  return {
+    latlng: L.latLng(lat, lon),
+    name: p.name || context[0] || query,
+    secondary: context.slice(0, 2).join(', ')
+  };
+}
+
+function photonSearch(query, { bounded = true, limit = 8 } = {}) {
+  const params = new URLSearchParams({
+    q: query,
+    lat: '28.4595', lon: '77.0266', // bias toward Gurugram center even when unbounded
+    limit: String(limit),
+    lang: 'en'
+  });
+  if (bounded) params.set('bbox', GURUGRAM_BBOX_PHOTON);
+  return fetch(`${PHOTON_URL}?${params.toString()}`)
+    .then(r => { if (!r.ok) throw new Error('Photon HTTP ' + r.status); return r.json(); })
+    .then(data => (data.features || []).map(f => photonToResult(f, query)))
+    .catch(err => { console.warn('[Photon] request failed:', err.message); return []; });
+}
+
+// Bounded search first (tight to Gurugram's bbox, most relevant); if that
+// comes back empty, widen the search in case a landmark sits right at the
+// edge of the bbox and got clipped.
+function photonAutocomplete(query) {
+  return photonSearch(query, { bounded: true, limit: 8 }).then(results => {
+    if (results.length) return results;
+    return photonSearch(query, { bounded: false, limit: 6 });
+  });
+}
+
+function geocodeGurugram(query) {
+  
+  const cm = query.match(/^\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*$/);
+  if (cm) {
+    const ll = L.latLng(+cm[1], +cm[2]);
+    if (!isInGurugram(ll)) return Promise.resolve({ error: 'Coordinates are outside Gurugram.' });
+    return Promise.resolve({ latlng: ll, name: `${(+cm[1]).toFixed(5)}, ${(+cm[2]).toFixed(5)}` });
+  }
+
+  
+  const alias = resolveAlias(query);
+  if (alias) return Promise.resolve(alias);
+
+  return photonAutocomplete(query).then(results => {
+    const valid = results.filter(r => isInGurugram(r.latlng) && looksRelevant(query, `${r.name} ${r.secondary}`));
+    if (valid.length) return { latlng: valid[0].latlng, name: valid[0].name };
+
+    return arcgisFindCandidates(query + ', Gurugram, Haryana, India', { bounded: true, limit: 6 })
+      .then(candidates => {
+        const validArcgis = candidates.filter(c => isInGurugram(L.latLng(c.location.y, c.location.x)));
+        // Prefer a candidate that's actually textually related to the query —
+        // ArcGIS's fuzzy matcher can return a confident but wrong, unrelated
+        // place when the exact POI isn't in its index (e.g. "GD Goenka
+        // University" -> "Gurugram University"). Only fall back to an
+        // unrelated top hit if nothing relevant showed up at all.
+        const relevant = validArcgis.filter(c => looksRelevant(query, c.address));
+        const best = relevant[0] || null;
+        if (best) return { latlng: L.latLng(best.location.y, best.location.x), name: best.address.split(',').slice(0,2).join(', ') };
+
+        return geocodeGurugramWide(query);
+      })
+      .catch(() => geocodeGurugramWide(query));
+  });
+}
+
+
+function geocodeGurugramWide(query) {
+  return arcgisFindCandidates(query + ', Haryana, India', { bounded: false, limit: 5 })
+    .then(candidates => {
+      const valid = candidates.filter(c => isInGurugram(L.latLng(c.location.y, c.location.x)));
+      const relevant = valid.filter(c => looksRelevant(query, c.address));
+      const best = relevant[0] || null;
+      if (best) return { latlng: L.latLng(best.location.y, best.location.x), name: best.address.split(',').slice(0,2).join(', ') };
+      return geocodeNominatim(query);
+    })
+    .catch(() => geocodeNominatim(query));
+}
+
+// ===== Geocoding fallback: Nominatim (OpenStreetMap's free geocoder, no API key) =====
+// Only used as a last resort when ArcGIS doesn't recognise a name — some newer or
+// smaller Gurugram POIs are mapped in OSM before they show up in ArcGIS's index.
+// Note: Nominatim's usage policy caps this at ~1 request/second and asks for light,
+// non-bulk use — fine for a project like this, but don't hammer it in a loop.
+function geocodeNominatim(query) {
+  const params = new URLSearchParams({
+    format: 'json',
+    q: `${query}, Gurugram, Haryana, India`,
+    viewbox: '76.88,28.57,77.20,28.32', // left,top,right,bottom
+    bounded: '1',
+    limit: '5',
+    countrycodes: 'in'
+  });
+  return fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`)
+    .then(r => r.json())
+    .then(results => {
+      const valid = (results || []).filter(r => isInGurugram(L.latLng(+r.lat, +r.lon)));
+      if (!valid.length) return { error: `"${query}" not found in Gurugram. Try a landmark, sector, or chowk name.` };
+      const relevant = valid.filter(r => looksRelevant(query, r.display_name));
+      const top = relevant[0] || null;
+      if (!top) return { error: `"${query}" not found in Gurugram. Try a landmark, sector, or chowk name.` };
+      return { latlng: L.latLng(+top.lat, +top.lon), name: (top.display_name || query).split(',').slice(0, 2).join(', ') };
+    })
+    .catch(() => ({ error: `"${query}" not found. Try a landmark, sector, or chowk name.` }));
+}
+
+// Tries every free location-search source in order of POI richness: Photon
+// (best for named places — malls, hospitals, landmarks) -> ArcGIS bounded ->
+// ArcGIS wide -> Nominatim, stopping as soon as one source returns something
+// inside Gurugram. Returns a unified [{ latlng, name, secondary }] list.
+function searchAllSources(q) {
+  return photonAutocomplete(q).then(results => {
+    const valid = results.filter(r => isInGurugram(r.latlng));
+    if (valid.length) return valid;
+    return searchArcgisThenNominatim(q);
+  });
+}
+
+function searchArcgisThenNominatim(q) {
+  return arcgisFindCandidates(q + ', Gurugram, Haryana, India', { bounded: true, limit: 7 })
+    .then(candidates => {
+      const valid = candidates.filter(c => isInGurugram(L.latLng(c.location.y, c.location.x)));
+      if (valid.length) return valid;
+      return arcgisFindCandidates(q + ', Haryana, India', { bounded: false, limit: 6 })
+        .then(wideCandidates => wideCandidates.filter(c => isInGurugram(L.latLng(c.location.y, c.location.x))));
+    })
+    .then(candidates => {
+      if (candidates.length) {
+        return candidates.map(c => {
+          const parts = c.address.split(',');
+          return { latlng: L.latLng(c.location.y, c.location.x), name: parts[0].trim(), secondary: parts.slice(1,3).join(',').trim() };
+        });
+      }
+      return geocodeNominatimSuggestions(q);
+    })
+    .catch(() => geocodeNominatimSuggestions(q));
+}
+
+// Nominatim as a suggestion list (distinct from geocodeNominatim() above,
+// which returns a single submit-time result) — last-resort fallback for the
+// live dropdown when neither Photon nor ArcGIS has a match.
+function geocodeNominatimSuggestions(query) {
+  const params = new URLSearchParams({
+    format: 'json',
+    q: `${query}, Gurugram, Haryana, India`,
+    viewbox: '76.88,28.57,77.20,28.32',
+    bounded: '1',
+    limit: '6',
+    countrycodes: 'in'
+  });
+  return fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`)
+    .then(r => r.json())
+    .then(results => (results || [])
+      .filter(r => isInGurugram(L.latLng(+r.lat, +r.lon)))
+      .map(r => {
+        const parts = (r.display_name || query).split(',');
+        return { latlng: L.latLng(+r.lat, +r.lon), name: parts[0].trim(), secondary: parts.slice(1,3).join(',').trim() };
+      }))
+    .catch(() => []);
+}
+
+function setupSearch(inputId, dropId, setFn) {
+  const input = document.getElementById(inputId);
+  const drop  = document.getElementById(dropId);
+  let timer;
+  let requestId = 0; // guards against a slower, older request overwriting a newer one's results
+
+  function renderResults(results, aliasHit) {
+    drop.innerHTML = '';
+
+    if (aliasHit) {
+      const div = document.createElement('div');
+      div.className = 'sr-item';
+      div.innerHTML = `<span style="font-weight:600">📍 ${aliasHit.name}</span><span style="color:var(--muted);font-size:10px"> matched renamed place</span>`;
+      div.onclick = () => {
+        setFn(aliasHit.latlng, aliasHit.name);
+        input.value = aliasHit.name;
+        input.dataset.name = aliasHit.name;
+        drop.style.display = 'none';
+      };
+      drop.appendChild(div);
+    }
+
+    if (!results.length && !aliasHit) {
+      drop.innerHTML = '<div class="sr-item" style="color:var(--muted);cursor:default">No Gurugram locations found</div>';
+    } else {
+      results.slice(0, 7).forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'sr-item';
+        div.innerHTML = `<span style="font-weight:600">${r.name}</span><span style="color:var(--muted);font-size:10px"> ${r.secondary || ''}</span>`;
+        div.onclick = () => {
+          setFn(r.latlng, r.name);
+          input.value = r.name;
+          input.dataset.name = r.name;
+          drop.style.display = 'none';
+        };
+        drop.appendChild(div);
+      });
+    }
+    drop.style.display = 'block';
+  }
+
+  input.addEventListener('input', function () {
+    clearTimeout(timer);
+
+    // FIX: If the user is editing the input after selecting a suggestion, we should clear the previously selected coordinates to avoid confusion. This ensures that the search results are always in sync with the current input value.
+
+    // Clear the cached coordinates
+    setFn(null, '');
+
+    // Declare 'q' just once
+    const q = this.value.trim();
+
+    const cm = q.match(/^\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*$/);
+    if (cm) {
+      const ll = L.latLng(+cm[1], +cm[2]);
+      if (!isInGurugram(ll)) {
+        drop.innerHTML = '<div class="sr-item" style="color:var(--red);cursor:default">⚠ Outside Gurugram boundary</div>';
+        drop.style.display = 'block';
+        return;
+      }
+      drop.innerHTML = `<div class="sr-item">📍 Coordinate: ${(+cm[1]).toFixed(5)}, ${(+cm[2]).toFixed(5)}</div>`;
+      drop.style.display = 'block';
+      drop.querySelector('.sr-item').onclick = () => {
+        setFn(ll, `${(+cm[1]).toFixed(5)}, ${(+cm[2]).toFixed(5)}`);
+        input.value = `${(+cm[1]).toFixed(5)}, ${(+cm[2]).toFixed(5)}`;
+        drop.style.display = 'none';
+      };
+      return;
+    }
+
+    if (q.length < 2) { drop.style.display = 'none'; return; }
+
+    const aliasHit = resolveAlias(q);
+    const myRequestId = ++requestId;
+
+    timer = setTimeout(() => {
+      searchAllSources(q).then(results => {
+        if (myRequestId !== requestId) return; // superseded by a newer keystroke — drop this stale response
+        renderResults(results, aliasHit);
+      });
+    }, 350);
+  });
+
+  document.addEventListener('click', e => {
+    if (!drop.contains(e.target) && e.target !== input) drop.style.display = 'none';
+  });
+}
+
+// FIX: When the user types in the search box, we should clear any previously selected coordinates. This prevents a situation where the user selects a suggestion, then edits the input, but the old coordinates remain cached and could lead to confusion when they submit the route. By clearing the coordinates on input change, we ensure that the search results and the selected coordinates are always in sync.
+
+setupSearch('from-input', 'from-drop', (ll, name) => {
+  fromLatLng = ll;
+  document.getElementById('from-input').dataset.name = name;
+  document.getElementById('from-input').dataset.resolvedFor = ll ? document.getElementById('from-input').value : '';
+  setPreviewMarker('A', ll, name);
+  if (ll) map.setView(ll, Math.max(map.getZoom(), 15), { animate: true });
+});
+setupSearch('to-input', 'to-drop', (ll, name) => {
+  toLatLng = ll;
+  document.getElementById('to-input').dataset.name = name;
+  document.getElementById('to-input').dataset.resolvedFor = ll ? document.getElementById('to-input').value : '';
+  setPreviewMarker('B', ll, name);
+  if (ll) map.setView(ll, Math.max(map.getZoom(), 15), { animate: true });
+});
+
+function submitRoute() {
+  const fromVal = document.getElementById('from-input').value.trim();
+  const toVal   = document.getElementById('to-input').value.trim();
+  const rr      = document.getElementById('route-result');
+
+  if (!fromVal) { rr.style.display='block'; rr.innerHTML='⚠ Please enter a From location.'; return; }
+  if (!toVal)   { rr.style.display='block'; rr.innerHTML='⚠ Please enter a To location.'; return; }
+
+  rr.style.display = 'block';
+  rr.innerHTML = '<span style="color:var(--blue)">📍 Looking up locations in Gurugram…</span>';
+
+  const fromInputEl = document.getElementById('from-input');
+  const toInputEl   = document.getElementById('to-input');
+  const fromStillValid = fromLatLng && fromInputEl.dataset.resolvedFor === fromVal;
+  const toStillValid   = toLatLng   && toInputEl.dataset.resolvedFor   === toVal;
+
+  const p1 = fromStillValid ? Promise.resolve({ latlng: fromLatLng, name: fromInputEl.dataset.name || fromVal }) : geocodeGurugram(fromVal);
+  const p2 = toStillValid   ? Promise.resolve({ latlng: toLatLng,   name: toInputEl.dataset.name   || toVal   }) : geocodeGurugram(toVal);
+
+  Promise.all([p1, p2]).then(([from, to]) => {
+    if (from.error) { rr.innerHTML = `⚠ From: ${from.error}`; return; }
+    if (to.error)   { rr.innerHTML = `⚠ To: ${to.error}`;     return; }
+    if (from.latlng.distanceTo(to.latlng) < 50) {
+      rr.innerHTML = `⚠ From and To resolved to nearly the same spot (${from.name} ≈ ${to.name}). Please pick a more specific location for each.`;
+      return;
+    }
+    fromLatLng = from.latlng;
+    toLatLng   = to.latlng;
+    drawArcGISRoute(from.latlng, to.latlng, from.name, to.name);
+  }).catch(() => { rr.innerHTML = '⚠ Error looking up locations. Try again.'; });
+}
+
+function clearRoute() {
+  if (routingControl) {
+    routingControl.forEach(l => map.removeLayer(l));
+    routingControl = null;
+  }
+  currentRouteChoices = null;
+  activeRouteIndex = 0;
+  clearPreviewMarkers();
+  fromLatLng = null; toLatLng = null;
+  document.getElementById('from-input').value = '';
+  document.getElementById('to-input').value   = '';
+  document.getElementById('from-input').dataset.name = '';
+  document.getElementById('from-input').dataset.resolvedFor = '';
+  document.getElementById('to-input').dataset.name   = '';
+  document.getElementById('to-input').dataset.resolvedFor   = '';
+  document.getElementById('from-drop').style.display = 'none';
+  document.getElementById('to-drop').style.display   = 'none';
+  document.getElementById('route-result').style.display = 'none';
+  document.getElementById('trip-panel').style.display   = 'none';
+}
+
+
+
+function showRouteInfo(r, s) {
+  const delay = s.currentMin - r.normalMin;
+  document.getElementById('ri-title').textContent   = r.name;
+  document.getElementById('ri-dist').textContent    = r.distKm + ' km';
+  document.getElementById('ri-norm').textContent    = r.normalMin + ' min';
+  document.getElementById('ri-curr').textContent    = s.currentMin + ' min';
+  document.getElementById('ri-delay').textContent   = delay > 0 ? '+' + delay + ' min' : 'On time';
+  document.getElementById('ri-delay').style.color   = delay > 10 ? 'var(--red)' : delay > 0 ? 'var(--orange)' : 'var(--green)';
+  document.getElementById('ri-status').textContent  = s.status.charAt(0).toUpperCase() + s.status.slice(1);
+  document.getElementById('ri-status').style.color  = colorForStatus(s.status);
+  const reasonRow = document.getElementById('ri-reason-row');
+  if (s.reason) {
+    document.getElementById('ri-reason').textContent = '⚠ ' + s.reason;
+    reasonRow.style.display = 'flex';
+  } else {
+    reasonRow.style.display = 'none';
+  }
+  document.getElementById('route-info').style.display = 'block';
+}
+
+map.on('click', () => { if (!measureActive) document.getElementById('route-info').style.display = 'none'; });
+
+let overviewOpen = false;
+
+function toggleOverview() {
+  overviewOpen = !overviewOpen;
+  document.getElementById('overview-panel').style.display = overviewOpen ? 'block' : 'none';
+  document.getElementById('overview-btn').classList.toggle('active', overviewOpen);
+  if (overviewOpen) buildOverview();
+  drawRoutes();
+}
+
+function buildOverview() {
+  const list = document.getElementById('ov-list');
+  list.innerHTML = '';
+  let nc=0,nm=0,ng=0;
+
+  
+  const badge = document.getElementById('data-source-badge');
+  if (TOMTOM_API_KEY) {
+    badge.innerHTML = '<span style="width:7px;height:7px;border-radius:50%;background:var(--route-green);display:inline-block"></span><span style="color:var(--route-green)">LIVE — TomTom Traffic Data</span>';
+  } else {
+    badge.innerHTML = '<span style="width:7px;height:7px;border-radius:50%;background:var(--route-orange);display:inline-block"></span><span style="color:var(--route-orange)">SIMULATED — add TomTom API key for live data</span>';
+  }
+
+  
+  const sorted = [...ROUTES].sort((a,b) => {
+    const order = { congested:0, moderate:1, clear:2 };
+    return order[routeState[a.id].status] - order[routeState[b.id].status];
+  });
+
+  sorted.forEach(r => {
+    const s = routeState[r.id];
+    if (s.status==='congested') nc++; else if (s.status==='moderate') nm++; else ng++;
+    const dotColor = s.status==='congested' ? 'var(--route-red)' : s.status==='moderate' ? 'var(--route-orange)' : 'var(--route-green)';
+    const row = document.createElement('div');
+    row.className = 'ov-row';
+    row.innerHTML = `
+      <div class="od" style="background:${dotColor}"></div>
+      <div class="on">${r.name}${s.reason ? `<div style="font-size:9.5px;font-weight:700;color:var(--route-red);margin-top:2px">⚠ ${s.reason}</div>` : ''}</div>
+      <div class="ot" style="color:${dotColor}">${s.currentMin}&nbsp;min</div>`;
+    row.onclick = () => {
+      map.fitBounds(L.polyline(r.coords).getBounds(),{padding:[60,60]});
+      showRouteInfo(r,s);
+    };
+    list.appendChild(row);
+  });
+
+  document.getElementById('s-total').textContent = ROUTES.length;
+  document.getElementById('s-cong').textContent  = nc;
+  document.getElementById('s-clr').textContent   = ng;
+
+  const total = ROUTES.length || 1;
+  const bar = document.getElementById('ov-bar');
+  bar.innerHTML = `
+    <div style="width:${nc/total*100}%; background:var(--route-red)"></div>
+    <div style="width:${nm/total*100}%; background:var(--route-orange)"></div>
+    <div style="width:${ng/total*100}%; background:var(--route-green)"></div>`;
+}
+
+let measurePanelOpen = false;
+let legendOpen = true;
+
+function toggleMeasurePanel() {
+  measurePanelOpen = !measurePanelOpen;
+  document.getElementById('measure-body').style.display = measurePanelOpen ? 'block' : 'none';
+  const ch = document.getElementById('mc');
+  ch.classList.toggle('open', measurePanelOpen);
+  if (!measurePanelOpen && measureActive) toggleMeasure();
+}
+
+function toggleLegend() {
+  legendOpen = !legendOpen;
+  document.getElementById('legend-body').style.display = legendOpen ? 'block' : 'none';
+  document.getElementById('lc').classList.toggle('open', legendOpen);
+}
+
+let measureActive = false;
+let measureA = null, measureB = null;
+let measureMarkerA = null, measureMarkerB = null, measurePolyline = null, measureTooltip = null;
+
+function toggleMeasure() {
+  measureActive = !measureActive;
+  const btn  = document.getElementById('btn-measure');
+  const out  = document.getElementById('m-out');
+  const hint = document.getElementById('m-hint');
+  btn.classList.toggle('active', measureActive);
+  if (measureActive) {
+    map.getContainer().style.cursor = 'crosshair';
+    map.dragging.disable();
+    out.style.display  = 'block';
+    hint.style.display = 'block';
+    out.innerHTML = '&#128207; Click anywhere on the map and drag to measure';
+    hint.innerHTML = 'Click a start point, drag to the destination &bull; Press <b>Esc</b> to cancel';
+    clearMeasureTemp();
+  } else {
+    map.getContainer().style.cursor = '';
+    map.dragging.enable();
+    hint.style.display = 'none';
+  }
+}
+
+function clearMeasureTemp() {
+  if (measurePolyline) { map.removeLayer(measurePolyline); measurePolyline = null; }
+  if (measureMarkerA)  { map.removeLayer(measureMarkerA);  measureMarkerA  = null; }
+  if (measureMarkerB)  { map.removeLayer(measureMarkerB);  measureMarkerB  = null; }
+  if (measureTooltip)  { map.removeLayer(measureTooltip);  measureTooltip  = null; }
+  measureA = null; measureB = null;
+}
+
+const measureDot = draggable => L.divIcon({
+  html: `<div style="width:16px;height:16px;border-radius:50%;background:#1a4f96;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.4);cursor:${draggable ? 'grab' : 'crosshair'}"></div>`,
+  className: '', iconSize: [16,16], iconAnchor: [8,8]
+});
+
+function updateMeasureLine() {
+  if (!measureA || !measureB) return;
+  if (measurePolyline) map.removeLayer(measurePolyline);
+  if (measureTooltip)  map.removeLayer(measureTooltip);
+  measurePolyline = L.polyline([measureA, measureB], { color:'#1a4f96', weight:3, dashArray:'7,5', opacity:.9 }).addTo(map);
+  const distM = measureA.distanceTo(measureB);
+  const km = (distM/1000).toFixed(3), m = Math.round(distM);
+  const mid = L.latLng((measureA.lat+measureB.lat)/2, (measureA.lng+measureB.lng)/2);
+  measureTooltip = L.tooltip({ permanent:true, direction:'top' }).setLatLng(mid).setContent(km+' km').addTo(map);
+  document.getElementById('m-out').innerHTML =
+    `&#128207; <b>${km} km</b> | ${m} m<br><span style="font-size:10px;color:var(--muted)">Drag either point to adjust &middot; Clear to reset</span>`;
+}
+
+map.on('mousedown', function(e) {
+  if (!measureActive) return;
+  if (e.originalEvent) e.originalEvent.preventDefault();
+  document.body.classList.add('measure-dragging');
+  if (measureA && measureB) clearMeasureTemp(); 
+  if (measureA) return;
+  measureA = e.latlng;
+  measureMarkerA = L.marker(measureA, { icon: measureDot(true), draggable: true }).addTo(map);
+  measureMarkerA.on('drag', ev => { measureA = ev.target.getLatLng(); if (measureB) updateMeasureLine(); });
+  document.getElementById('m-out').innerHTML = '&#128207; Now drag to your destination point…';
+});
+
+map.on('mousemove', function(e) {
+  if (!measureActive || !measureA || measureB) return;
+  if (e.originalEvent) e.originalEvent.preventDefault();
+  if (measurePolyline) map.removeLayer(measurePolyline);
+  measurePolyline = L.polyline([measureA, e.latlng], { color:'#1a4f96', weight:2.5, dashArray:'6,4', opacity:.6 }).addTo(map);
+});
+
+map.on('mouseup', function(e) {
+  document.body.classList.remove('measure-dragging');
+  if (!measureActive || !measureA || measureB) return;
+  measureB = e.latlng;
+  measureMarkerB = L.marker(measureB, { icon: measureDot(true), draggable: true }).addTo(map);
+  measureMarkerB.on('drag', ev => { measureB = ev.target.getLatLng(); updateMeasureLine(); });
+  updateMeasureLine();
+});
+
+// Belt-and-braces: some browsers still fire a native selectstart during fast drags.
+document.addEventListener('selectstart', function(e) {
+  if (measureActive || document.body.classList.contains('measure-dragging')) e.preventDefault();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key==='Escape' && measureActive) {
+    measureActive = false;
+    document.getElementById('btn-measure').classList.remove('active');
+    document.getElementById('m-hint').style.display = 'none';
+    map.getContainer().style.cursor = '';
+    map.dragging.enable();
+    clearMeasureTemp();
+    document.getElementById('m-out').innerHTML = 'Click <b>Measure</b> then drag on the map';
+  }
+});
+
+function clearAllDrawings() {
+  clearMeasureTemp();
+  document.getElementById('m-out').innerHTML = 'Click <b>Measure</b> then drag on the map';
+}
+
+// Route names are always "<Road name>: <Start> → <End>" — split that back out
+// so each route's start/end node can be labeled with the actual place name
+// instead of just a bare colored line with no indication of where it begins
+// or ends.
+function parseRouteEndpoints(name) {
+  const afterColon = name.includes(':') ? name.split(':').slice(1).join(':') : name;
+  const parts = afterColon.split('→').map(s => s.trim());
+  return { fromLabel: parts[0] || 'Start', toLabel: parts[1] || parts[0] || 'End' };
+}
+
+function drawRoutes() {
+  
+  Object.values(polylineLayers).forEach(l => l.forEach(x => map.removeLayer(x)));
+  polylineLayers = {};
+  nodeMarkers.forEach(m => map.removeLayer(m));
+  nodeMarkers = [];
+
+  if (!overviewOpen) return;
+
+  ROUTES.forEach(r => {
+    const s = routeState[r.id];
+    const coords = r.coords;
+    if (!coords || coords.length < 2) return;
+
+    const clr = s.status==='congested' ? 'var(--route-red)' : s.status==='moderate' ? 'var(--route-orange)' : 'var(--route-green)';
+    const { fromLabel, toLabel } = parseRouteEndpoints(r.name);
+    const layers = [];
+
+    // Start/end nodes — every route gets a clearly marked origin (hollow ring)
+    // and destination (solid dot), colored to match its congestion status, so
+    // it's immediately visible where each road actually begins and ends
+    // instead of just trailing off. This is also what the "High Congestion /
+    // Moderate / Free Flow Node" legend was describing — those dots weren't
+    // actually being drawn anywhere before now.
+    const startNode = L.circleMarker(coords[0], {
+      radius: 6, color: clr, weight: 3, fillColor: '#fff', fillOpacity: 1, className: 'route-node-start'
+    }).addTo(map);
+    startNode.bindTooltip(`Start — ${fromLabel}`, { direction: 'top', offset: [0, -6], className: 'route-tooltip' });
+    const endNode = L.circleMarker(coords[coords.length - 1], {
+      radius: 6.5, color: '#fff', weight: 2, fillColor: clr, fillOpacity: 1, className: 'route-node-end'
+    }).addTo(map);
+    endNode.bindTooltip(`End — ${toLabel}`, { direction: 'top', offset: [0, -6], className: 'route-tooltip' });
+    layers.push(startNode, endNode);
+
+    if (r._roadMatched === false) {
+      // No routing source could match this to a real road — draw it honestly
+      // as an approximate/unconfirmed path (thin, dashed, muted grey) instead
+      // of a solid colored line that looks exactly like every real, congestion-
+      // matched road. Pretending it's a normal route is what made these read
+      // as a wiggly, out-of-place "snake" instead of an obvious placeholder.
+      const approx = L.polyline(coords, {
+        color: '#94a3b8', weight: 3, opacity: 0.75, dashArray: '6,7', lineCap: 'round'
+      }).addTo(map);
+      approx.bindTooltip(`${r.name} — road data unavailable, showing approximate path`, { sticky:true, className:'route-tooltip' });
+      approx.on('click', () => showRouteInfo(r, s));
+      layers.push(approx);
+      polylineLayers[r.id] = layers;
+      return;
+    }
+
+    // Route line: segmented into red/orange/green stretches so a busy
+    // junction or a clear patch actually shows up along the road, instead of
+    // one flat color painted over the whole route regardless of length.
+    const { outline, segLines } = buildSegmentedRouteLayers(coords, s.status, { weight: 4.5, outlineWeight: 6.5 });
+    outline.addTo(map);
+    segLines.forEach(l => l.addTo(map));
+
+    // Invisible wide hit-line spans the whole route so tooltip/click/hover
+    // behave consistently regardless of which colored segment is under the
+    // cursor — the segments themselves stay purely visual.
+    const hitLine = L.polyline(coords, { color: '#000000', weight: 14, opacity: 0.001, lineCap: 'round' }).addTo(map);
+    hitLine.bindTooltip(`${r.name} — ${s.currentMin} min`, { sticky:true, className:'route-tooltip' });
+    hitLine.on('click', () => showRouteInfo(r, s));
+    hitLine.on('mouseover', () => segLines.forEach(l => l.setStyle({ weight: 6 })));
+    hitLine.on('mouseout',  () => segLines.forEach(l => l.setStyle({ weight: 4.5 })));
+
+    // Thin animated dash on top, flowing start->end, to read as a live moving
+    // road rather than a static painted stripe.
+    const flow = L.polyline(coords, { color:'#ffffff', weight:2, opacity:0.85, className:'route-flow-dash', interactive:false }).addTo(map);
+
+    layers.push(outline, ...segLines, hitLine, flow);
+    polylineLayers[r.id] = layers;
+  });
+}
+
+// ===== Route geometry cache =====
+// The single biggest avoidable driver of routing-API load during development:
+// without this, EVERY page reload re-requests real road geometry for all
+// routes from OSRM/ORS — and refreshing the page 50-100x/day while coding
+// is completely normal. This caches successful road-matches for 30 days (and
+// failed/approximate fallbacks for just 1 day, so those keep retrying in case
+// the routing service comes back), keyed to each route's exact from/via/to
+// coordinates so an admin edit to a route correctly invalidates its cache entry.
+const ROUTE_GEOM_CACHE_KEY = 'gmda_route_geom_cache_v3'; // bumped v2->v3: seed coordinates for r1/r2/r5/r6/r7/r8 were corrected and r10 removed — old cached geometry keyed to the wrong coordinates must not be reused
+const ROUTE_GEOM_MATCHED_TTL_MS  = 30 * 24 * 60 * 60 * 1000; // 30 days — real road-matched geometry doesn't need refetching often
+const ROUTE_GEOM_FALLBACK_TTL_MS = 30 * 60 * 1000;            // 30 minutes — retry soon after a failure instead of being stuck for a day
+
+function loadGeomCache() {
+  try { return JSON.parse(localStorage.getItem(ROUTE_GEOM_CACHE_KEY) || '{}'); }
+  catch { return {}; }
+}
+function saveGeomCacheEntry(routeId, entry) {
+  try {
+    const cache = loadGeomCache();
+    cache[routeId] = entry;
+    localStorage.setItem(ROUTE_GEOM_CACHE_KEY, JSON.stringify(cache));
+  } catch (err) {
+    console.warn('[Route cache] could not save (storage full/blocked) — will re-fetch next load:', err.message);
+  }
+}
+function routeSourceHash(r) {
+  const start = r.coords[0], end = r.coords[r.coords.length - 1];
+  return [start, r.via || null, end].map(p => p ? p.join(',') : 'null').join('|');
+}
+function computeNodes(r) {
+  const n = r.nodes.length || 1;
+  return Array.from({ length: n }, (_, i) => {
+    const frac = (i + 1) / (n + 1);
+    const idx  = Math.min(r.coords.length - 1, Math.round(frac * (r.coords.length - 1)));
+    return r.coords[idx];
+  });
+}
+
+// Catmull-Rom spline: turns a straight 2-3 point line (from -> [via] -> to) into
+// a smooth curve through the same points. Used as the visual fallback when no
+// routing source can return real road geometry.
+function catmullRomSpline(points, segmentsPerCurve = 16) {
+  if (points.length < 3) return points;
+  const pts = [points[0], ...points, points[points.length - 1]];
+  const out = [];
+  for (let i = 0; i < pts.length - 3; i++) {
+    const [p0, p1, p2, p3] = [pts[i], pts[i + 1], pts[i + 2], pts[i + 3]];
+    for (let t = 0; t < 1; t += 1 / segmentsPerCurve) {
+      const t2 = t * t, t3 = t2 * t;
+      const lat = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const lng = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      out.push([lat, lng]);
+    }
+  }
+  out.push(pts[pts.length - 2]);
+  return out;
+}
+
+// A raw 2-point (no via) line has nothing to bend through, so it used to render
+// as a dead-straight diagonal line cutting across the map — instantly
+// recognizable as fake, exactly like the long straight lines to Sector 20/108.
+// This inserts a slight synthetic midpoint bow first so even the worst case
+// still reads as "a path," not "an obviously placeholder line."
+function fallbackPath(rawPoints) {
+  if (rawPoints.length >= 3) return catmullRomSpline(rawPoints);
+  const [a, b] = rawPoints;
+  const dLat = b[0] - a[0], dLng = b[1] - a[1];
+  const dist = Math.sqrt(dLat * dLat + dLng * dLng) || 1e-9;
+  const bowOffset = dist * 0.06;
+  const bowed = [
+    (a[0] + b[0]) / 2 + (dLng / dist) * bowOffset,
+    (a[1] + b[1]) / 2 - (dLat / dist) * bowOffset
+  ];
+  return catmullRomSpline([a, bowed, b]);
+}
+
+function fetchRoadGeometry(r, attempt = 1) {
+  const hash = routeSourceHash(r);
+
+  if (attempt === 1) {
+    const cached = loadGeomCache()[r.id];
+    const ttl = cached && cached.roadMatched ? ROUTE_GEOM_MATCHED_TTL_MS : ROUTE_GEOM_FALLBACK_TTL_MS;
+    if (cached && cached.hash === hash && (Date.now() - cached.ts) < ttl) {
+      r.coords = cached.coords;
+      r._roadMatched = cached.roadMatched;
+      r.nodes = computeNodes(r);
+      return Promise.resolve();
+    }
+  }
+
+  const start = r.coords[0];
+  const end   = r.coords[r.coords.length - 1];
+  const via   = r.via ? L.latLng(r.via[0], r.via[1]) : undefined;
+  const rawPoints = r.via ? [start, r.via, end] : [start, end];
+
+  return arcgisRoute(L.latLng(start[0], start[1]), L.latLng(end[0], end[1]), via)
+    .then(result => {
+      if (result && result.coords && result.coords.length) {
+        r.coords = result.coords;
+        r._roadMatched = true;
+      } else if (attempt < 2) {
+        // Transient failure (dropped request, brief rate limit) — one retry
+        // after a short pause before accepting it as a real failure.
+        return new Promise(res => setTimeout(res, 600)).then(() => fetchRoadGeometry(r, attempt + 1));
+      } else {
+        console.warn(`[Routing] "${r.name}": OSRM/ORS all returned nothing after retry — using a smoothed approximate path instead of a straight line. Check network access to router.project-osrm.org if this keeps happening.`);
+        r.coords = fallbackPath(rawPoints);
+        r._roadMatched = false;
+      }
+      r.nodes = computeNodes(r);
+      saveGeomCacheEntry(r.id, { hash, coords: r.coords, roadMatched: r._roadMatched, ts: Date.now() });
+    })
+    .catch(err => {
+      if (attempt < 2) {
+        return new Promise(res => setTimeout(res, 600)).then(() => fetchRoadGeometry(r, attempt + 1));
+      }
+      console.warn(`[Routing] "${r.name}": lookup threw an error (${err.message}) — using a smoothed approximate path.`);
+      r.coords = fallbackPath(rawPoints);
+      r._roadMatched = false;
+      r.nodes = computeNodes(r);
+      saveGeomCacheEntry(r.id, { hash, coords: r.coords, roadMatched: false, ts: Date.now() });
+    });
+}
+
+// Runs `worker` over `items` with at most `limit` in flight at once — free
+// routing/geocoding services (OSRM, ORS, Nominatim) tend to rate-limit per
+// second, so firing all routes' requests simultaneously (a plain Promise.all)
+// can trip a 429 even though each individual request is cheap.
+function runWithConcurrency(items, worker, limit = 3) {
+  return new Promise(resolve => {
+    let idx = 0, activeCount = 0, doneCount = 0;
+    const results = [];
+    if (!items.length) return resolve(results);
+    function next() {
+      if (doneCount === items.length) return resolve(results);
+      while (activeCount < limit && idx < items.length) {
+        const i = idx++;
+        activeCount++;
+        // Promise.resolve().then(...) turns even a SYNCHRONOUS throw inside worker()
+        // into a rejected promise instead of an uncaught exception — without this,
+        // one malformed route could throw synchronously and silently halt the whole
+        // batch, leaving every route queued after it stuck with raw unsnapped lines.
+        Promise.resolve()
+          .then(() => worker(items[i]))
+          .catch(err => console.warn('[Routing] unexpected error, skipping this route:', err && err.message))
+          .then(res => { results[i] = res; activeCount--; doneCount++; next(); });
+      }
+    }
+    next();
+  });
+}
+
+function snapAllRoutesToRoads() {
+  return runWithConcurrency(ROUTES, r => fetchRoadGeometry(r), 3).then(() => {
+    const badge = document.getElementById('road-snap-badge');
+    if (!badge) return;
+    const matched = ROUTES.filter(r => r._roadMatched).length;
+    if (matched === ROUTES.length) {
+      badge.style.display = 'none';
+    } else {
+      const allFailed = matched === 0;
+      badge.style.display = 'flex';
+      if (allFailed) {
+        badge.style.background = '#fef2f2'; badge.style.color = 'var(--red)'; badge.style.border = '1px solid #fecaca';
+        badge.innerHTML = `⚠ 0/${ROUTES.length} routes could reach the road-routing service (OSRM/ORS) — every road below is an approximate placeholder (grey dashed), not real geometry. This usually means OSRM's public server is unreachable from this network right now, or being rate-limited. Check the browser console for the exact fetch error.`;
+      } else {
+        badge.style.background = '#fffbeb'; badge.style.color = '#d97706'; badge.style.border = '1px solid #fde68a';
+        badge.innerHTML = `⚠ ${matched}/${ROUTES.length} routes road-matched — the rest are shown as grey dashed placeholders (routing service didn't return geometry for them).`;
+      }
+    }
+  });
+}
+
+loadRoutesFromServer().then(() => {
+  initRouteState();
+  snapAllRoutesToRoads().then(() => { drawRoutes(); });
+  setInterval(liveUpdate, TOMTOM_POLL_MINUTES * 60 * 1000);
+});
+
+</script>
+</body>
+</html>
